@@ -1,8 +1,10 @@
-# wa-readonly-mcp (working name)
+# wa-readonly-mcp
 
 A self-hosted, read-only WhatsApp server for AI agents: links as a companion device, serves your chats over MCP, pings agents by signed webhook when something new arrives, and labels every chat and sender by trust (inner / known / real / unknown / spam) so untrusted text reaches agents only as quoted data. It has no code that can send a message.
 
-Not built yet. The plan, the decisions behind it and the phases are in [PLAN.md](PLAN.md); who builds what and how it is checked is in [WORKPLAN.md](WORKPLAN.md).
+Working and in daily use since v0.1.0: one Go binary, SQLite, a small admin UI. The design and the decisions behind it are in [PLAN.md](PLAN.md).
+
+**MCP tools:** `get_updates`, `list_chats`, `get_messages`, `search_messages`, `get_media`, `get_contact`, `search_contacts`, `get_status`, plus three that write trust data only, never to WhatsApp: `demote`, `annotate` and the opt-in `promote`. Each agent has its own token and a minimum tier it can see.
 
 ## Run it
 
@@ -11,6 +13,7 @@ One container, one volume (`/data`), two ports: MCP on `8080` and the admin UI o
 - Raspberry Pi: [docs/raspberry-pi.md](docs/raspberry-pi.md)
 - VPS: [docs/vps.md](docs/vps.md)
 - Backups (`/data` holds your WhatsApp session): [docs/backup.md](docs/backup.md)
+- Reach it from hosted agents (Claude, Duet, others) over HTTPS with a Cloudflare Tunnel: [docs/public-https.md](docs/public-https.md)
 
 Try it on synthetic data, without WhatsApp:
 

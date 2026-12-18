@@ -101,26 +101,26 @@ func Visible(a model.Agent, chatJID string, chatTier model.Tier) bool {
 	return chatTier >= a.MinTier
 }
 
-var ErrPromote = errors.New("agents can only lower a tier; raising it is done by the owner in the admin UI")
+var ErrDemote = errors.New("demote can only lower a tier; to raise one, use promote (if the owner allowed it) or ask the owner")
 
 // CanDemote checks an agent's demote request: target must be a real tier strictly below current.
 func CanDemote(current, target model.Tier) error {
 	if target < model.TierSpam || target > model.TierInner || target >= current {
-		return ErrPromote
+		return ErrDemote
 	}
 	return nil
 }
 
-// MaxUpgrade is the highest tier an agent may raise anything to. Only the owner sets inner.
-const MaxUpgrade = model.TierKnown
+// MaxPromote is the highest tier an agent may raise anything to. Only the owner sets inner.
+const MaxPromote = model.TierKnown
 
-var ErrUpgrade = errors.New("an agent can only raise a tier to real or known, and only above the current one; inner is set by the owner in the admin UI")
+var ErrPromote = errors.New("an agent can only raise a tier to real or known, and only above the current one; inner is set by the owner in the admin UI")
 
-// CanUpgrade checks an agent's upgrade request: target must be strictly above current and at most MaxUpgrade.
-// The caller also checks that the agent is allowed to upgrade and that the owner didn't set the current tier.
-func CanUpgrade(current, target model.Tier) error {
-	if target <= current || target > MaxUpgrade || target < model.TierUnknown {
-		return ErrUpgrade
+// CanPromote checks an agent's promote request: target must be strictly above current and at most MaxPromote.
+// The caller also checks that the agent is allowed to promote and that the owner didn't set the current tier.
+func CanPromote(current, target model.Tier) error {
+	if target <= current || target > MaxPromote || target < model.TierUnknown {
+		return ErrPromote
 	}
 	return nil
 }

@@ -71,7 +71,7 @@ func applySchema(db *sql.DB) error {
 		return fmt.Errorf("apply schema: %w", err)
 	}
 	for _, c := range []struct{ table, column, def string }{
-		{"agents", "can_upgrade", "INTEGER NOT NULL DEFAULT 0"},
+		{"agents", "can_promote", "INTEGER NOT NULL DEFAULT 0"},
 	} {
 		var n int
 		if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info(?) WHERE name = ?`, c.table, c.column).Scan(&n); err != nil {

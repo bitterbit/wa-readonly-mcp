@@ -14,8 +14,8 @@
       {{range .Tiers}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
     </select>
   </label>
-  <label class="check"><input type="checkbox" name="can_upgrade" value="1"{{if .Agent.CanUpgrade}} checked{{end}}> May upgrade</label>
-  <p class="muted">May upgrade: raise a chat or person to real or known through the MCP <code>upgrade</code> tool, and find people below its min tier by your saved name or number (never their messages). Never inner, never over a tier you set.</p>
+  <label class="check"><input type="checkbox" name="can_promote" value="1"{{if .Agent.CanPromote}} checked{{end}}> May promote</label>
+  <p class="muted">May promote: raise a chat or person to real or known through the MCP <code>promote</code> tool, and find people below its min tier by your saved name or number (never their messages). Never inner, never over a tier you set.</p>
   <fieldset>
     <legend>Excluded chats (never visible to this agent)</legend>
     {{range .Chats}}

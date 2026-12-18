@@ -227,28 +227,28 @@ func TestAuth(t *testing.T) {
 	}
 }
 
-// Upgrades: opt-in per agent, capped at known, never over an owner's label; hidden people are
+// Promotions: opt-in per agent, capped at known, never over an owner's label; hidden people are
 // findable by saved name or number only, never by the name a stranger set.
-func TestUpgrade(t *testing.T) {
+func TestPromote(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	up := func(jid, tier string) call {
-		return call{"upgrade", map[string]any{"jid": jid, "tier": tier, "reason": "owner asked in chat"}}
+		return call{"promote", map[string]any{"jid": jid, "tier": tier, "reason": "owner asked in chat"}}
 	}
 
-	off := h.session(t, "no-upgrade", model.TierKnown)
+	off := h.session(t, "no-promote", model.TierKnown)
 	if out, isErr := run(t, off, up(frank, "known")); !isErr || !strings.Contains(out, "off for this agent") {
-		t.Errorf("upgrade without opt-in = %q", out)
+		t.Errorf("promote without opt-in = %q", out)
 	}
 	if out, _ := run(t, off, call{"search_contacts", map[string]any{"query": "447700900123"}}); strings.Contains(out, frank) {
-		t.Errorf("hidden contact listed to an agent without upgrade: %s", out)
+		t.Errorf("hidden contact listed to an agent without promote: %s", out)
 	}
 
-	a, tok, err := h.st.CreateAgent(ctx, "upgrader", model.TierKnown)
+	a, tok, err := h.st.CreateAgent(ctx, "promoter", model.TierKnown)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.CanUpgrade = true
+	a.CanPromote = true
 	if err := h.st.UpdateAgent(ctx, a); err != nil {
 		t.Fatal(err)
 	}
@@ -263,23 +263,23 @@ func TestUpgrade(t *testing.T) {
 	}
 
 	if out, isErr := run(t, on, up(frank, "inner")); !isErr {
-		t.Errorf("upgrade to inner allowed: %s", out)
+		t.Errorf("promote to inner allowed: %s", out)
 	}
 	if err := h.st.SetLabel(ctx, model.Label{JID: building, Tier: model.TierUnknown, Source: "owner", SetBy: "owner"}); err != nil {
 		t.Fatal(err)
 	}
 	if out, isErr := run(t, on, up(building, "known")); !isErr || !strings.Contains(out, "owner set") {
-		t.Errorf("upgrade over an owner label = %q", out)
+		t.Errorf("promote over an owner label = %q", out)
 	}
 
 	if out, isErr := run(t, on, up(frank, "known")); isErr {
-		t.Fatalf("upgrade frank: %s", out)
+		t.Fatalf("promote frank: %s", out)
 	}
 	if out, isErr := run(t, on, call{"get_messages", map[string]any{"chat": frank}}); isErr {
-		t.Errorf("frank not visible after upgrade: %s", out)
+		t.Errorf("frank not visible after promote: %s", out)
 	}
 	l, err := h.st.Label(ctx, frank)
-	if err != nil || l == nil || l.Source != "agent" || l.SetBy != "upgrader" || l.Tier != model.TierKnown {
-		t.Errorf("label after upgrade = %+v, %v", l, err)
+	if err != nil || l == nil || l.Source != "agent" || l.SetBy != "promoter" || l.Tier != model.TierKnown {
+		t.Errorf("label after promote = %+v, %v", l, err)
 	}
 }
