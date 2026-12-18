@@ -180,6 +180,11 @@ Each phase ends with something that works on its own.
 
 ## Open questions
 
-- The phase 0 answers (history depth, OTP visibility, contact names).
+- Phase 0 answers (live link, 2026-12-18):
+  - **History depth:** the first link's history sync is deep. On the owner's account it reached back about 5.5 years, with 200k+ messages over roughly 970 chats. The messages are stored but never ping.
+  - **Contact names:** they arrive through the app-state contact sync (774 saved names); people who aren't saved show only their WhatsApp name.
+  - **Phone numbers behind hidden `@lid` senders:** all of them mapped.
+  - **Mute state:** it's carried only in app state. It needs `EmitAppStateEventsOnFullSync`, and was fixed after it showed 0 muted chats.
+  - **OTP visibility on the linked device:** still to test.
 - The final project name (avoid "WhatsApp" in the product name if publishing widely; trademark).
 - OAuth approach for phase 6 (own minimal server or Cloudflare Access), decided by a spike.
