@@ -146,3 +146,33 @@ func clamp(n, def, max int) int {
 // errNotFound is the one answer for anything missing or above the agent's ceiling,
 // so an agent can't tell the two apart. It never echoes the argument.
 func errNotFound(what string) error { return fmt.Errorf("%s not found", what) }
+
+// RenderEvents renders the given outbox events for one agent exactly as get_updates would:
+// invisible chats dropped, one render per message in its current state, one nonce for the batch.
+// internal/events uses it for webhook bodies.
+func RenderEvents(ctx context.Context, d Deps, a model.Agent, evs []model.Event) ([]model.RenderedMessage, error) {
+	v := newView(d, a)
+	out := []model.RenderedMessage{}
+	seen := map[int64]bool{}
+	for _, e := range evs {
+		if seen[e.MessageID] {
+			continue
+		}
+		seen[e.MessageID] = true
+		m, ok, err := d.Store.Message(ctx, e.MessageID)
+		if err != nil {
+			return out, err
+		}
+		if !ok {
+			continue
+		}
+		rm, ok, err := v.render(ctx, m)
+		if err != nil {
+			return out, err
+		}
+		if ok {
+			out = append(out, rm)
+		}
+	}
+	return out, nil
+}
