@@ -1,0 +1,15 @@
+{{define "title"}}Audit log{{end}}
+{{define "content"}}
+<h1>Audit log</h1>
+<table class="audit">
+  <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
+  <tbody>
+  {{range .Rows}}
+  <tr><td>{{when .At}}</td><td>{{.Actor}}</td><td>{{.Action}}</td><td><code>{{.Target}}</code></td><td><code class="detail">{{.DetailText}}</code></td></tr>
+  {{else}}
+  <tr><td colspan="5" class="muted">Nothing here.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+<p>{{if not .First}}<a href="/audit">Newest</a> {{end}}{{if .Next}}<a href="/audit?before={{.Next}}">Older →</a>{{end}}</p>
+{{end}}

@@ -1,0 +1,49 @@
+{{define "title"}}People and groups{{end}}
+{{define "rows"}}
+<table class="people">
+  <thead><tr><th>Name</th><th>Tier</th><th>Signals</th><th>Agent notes</th><th>Change tier</th></tr></thead>
+  <tbody>
+  {{range .Rows}}
+  <tr>
+    <td><strong>{{.Name}}</strong>{{if .IsGroup}} <span class="tag">group</span>{{end}}<br><code class="muted">{{.JID}}</code></td>
+    <td><span class="tier tier-{{.Tier}}">{{.Tier}}</span><br>
+      {{with .Label}}<span class="muted">label by {{.SetBy}} ({{.Source}}), {{when .SetAt}}{{with .Reason}}: “{{.}}”{{end}}</span>{{else}}<span class="muted">default</span>{{end}}</td>
+    <td>{{range .Signals}}<span class="tag">{{.}}</span> {{else}}<span class="muted">none</span>{{end}}</td>
+    <td>{{range .Notes}}<div class="note">{{.Text}} <span class="muted">— {{.By}}, {{when .At}}</span></div>{{else}}<span class="muted">none</span>{{end}}</td>
+    <td>
+      <form method="post" action="/people/tier" class="tierform">
+        <input type="hidden" name="jid" value="{{.JID}}">
+        <input type="hidden" name="back" value="{{$.Back}}">
+        <select name="tier">
+          {{$cur := .Tier}}
+          {{range $.Tiers}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
+          <option value="default">reset to default</option>
+        </select>
+        <input type="text" name="reason" placeholder="reason (optional)" maxlength="200">
+        <button>Set</button>
+      </form>
+    </td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}
+{{define "content"}}
+<h1>People and groups</h1>
+<form method="get" action="/people" class="row">
+  <label>Search contacts <input type="search" name="q" value="{{.Q}}" placeholder="name or number"></label>
+  <label>Tier
+    <select name="tier">
+      <option value="">all</option>
+      {{range .Tiers}}<option value="{{.}}"{{if eq . $.Filter}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
+  </label>
+  <button>Show</button>
+</form>
+{{if .Q}}
+<h2>Contacts matching “{{.Q}}”</h2>
+{{if .Found}}{{template "rows" (table .Found .Back .Tiers)}}{{else}}<p class="muted">No contacts match.</p>{{end}}
+{{end}}
+<h2>Chats, most recent first{{with .Filter}} (tier {{.}}){{end}}</h2>
+{{if .Rows}}{{template "rows" (table .Rows .Back .Tiers)}}{{else}}<p class="muted">No chats.</p>{{end}}
+{{end}}

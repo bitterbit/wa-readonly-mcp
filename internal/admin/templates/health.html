@@ -1,0 +1,18 @@
+{{define "title"}}Health{{end}}
+{{define "content"}}
+<h1>Health</h1>
+<table class="kv">
+  <tr><th>WhatsApp</th><td>{{if .Status.Connected}}<span class="ok">connected</span>{{else if .Status.NeedsQR}}<span class="warn">needs pairing</span> (<a href="/pair">pair</a>){{else}}<span class="warn">not connected</span>{{end}}</td></tr>
+  <tr><th>Mode</th><td>{{.Status.Mode}}</td></tr>
+  <tr><th>Last message</th><td>{{when .Status.LastMessageAt}}</td></tr>
+  <tr><th>Newest outbox seq</th><td>{{.Seq}}</td></tr>
+  {{with .Hooks}}
+  <tr><th>Webhooks pending</th><td>{{.Pending}}</td></tr>
+  <tr><th>Webhooks dropped</th><td>{{if .Dropped}}<span class="warn">{{.Dropped}}</span>{{else}}0{{end}}</td></tr>
+  <tr><th>Last webhook sent</th><td>{{when .LastSent}}</td></tr>
+  {{end}}
+  {{with .HealthErr}}<tr><th>Webhooks</th><td class="error">{{.}}</td></tr>{{end}}
+  <tr><th>Data folder</th><td><code>{{.DataDir}}</code></td></tr>
+</table>
+<p class="warning">wa.db is your WhatsApp session; anyone with it can act as you. Keep it in the data folder above, mode 0600, and never copy it elsewhere.</p>
+{{end}}

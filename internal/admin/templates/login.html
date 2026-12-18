@@ -1,0 +1,9 @@
+{{define "title"}}Log in{{end}}
+{{define "content"}}
+<h1>Log in</h1>
+{{with .Error}}<p class="error">{{.}}</p>{{end}}
+<form method="post" action="/login" class="stack">
+  <label>Password <input type="password" name="password" required autofocus autocomplete="current-password"></label>
+  <button>Log in</button>
+</form>
+{{end}}
