@@ -1,0 +1,12 @@
+# Keep data, sessions and build output out of the build context.
+.git
+.github
+bin
+data
+data-*
+*.db
+*.db-wal
+*.db-shm
+qr.png
+.env
+docs

@@ -1,0 +1,12 @@
+# Try the image on synthetic fixtures, without WhatsApp. From the repo root:
+#   docker compose -f compose.yaml -f deploy/compose.replay.yaml up -d
+# Uses its own volume, so it never touches the real data.
+services:
+  wa-readonly-mcp:
+    command: ["serve", "-replay", "/app/fixtures/synthetic.json"]
+    volumes:
+      - replay-data:/data
+      - ./fixtures:/app/fixtures:ro # relative to the repo root (the project directory)
+
+volumes:
+  replay-data:
