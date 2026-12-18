@@ -1,6 +1,6 @@
 # wa-readonly-mcp
 
-A self-hosted, read-only WhatsApp server for AI agents: links as a companion device, serves your chats over MCP, pings agents by signed webhook when something new arrives, and labels every chat and sender by trust (inner / known / real / unknown / spam) so untrusted text reaches agents only as quoted data. It has no code that can send a message.
+A self-hosted, read-only WhatsApp server for AI agents: links as a companion device, serves your chats over MCP, pings agents by signed webhook when something new arrives, and labels every chat and sender by trust (priority / known / real / unknown / spam) so untrusted text reaches agents only as quoted data. It has no code that can send a message.
 
 Working and in daily use since v0.1.0: one Go binary, SQLite, a small admin UI. The design and the decisions behind it are in [PLAN.md](PLAN.md).
 

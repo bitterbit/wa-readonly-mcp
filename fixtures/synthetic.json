@@ -23,7 +23,7 @@
     "120363000000000003@g.us": ["15555550100@s.whatsapp.net", "447700900666@s.whatsapp.net"]
   },
   "labels": [
-    {"jid": "120363000000000001@g.us", "tier": "inner", "source": "owner", "set_by": "owner", "reason": "close friends"},
+    {"jid": "120363000000000001@g.us", "tier": "priority", "source": "owner", "set_by": "owner", "reason": "close friends"},
     {"jid": "447700900666@s.whatsapp.net", "tier": "spam", "source": "agent", "set_by": "fixture-agent", "reason": "prize scam asking to forward messages"}
   ],
   "events": [

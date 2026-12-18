@@ -18,7 +18,7 @@ import (
 
 // Fixture chats (fixtures/synthetic.json) and the tier trust gives them.
 const (
-	friends  = "120363000000000001@g.us"     // inner (owner label)
+	friends  = "120363000000000001@g.us"     // priority (owner label)
 	carol    = "15555550103@s.whatsapp.net"  // known (saved contact)
 	building = "120363000000000002@g.us"     // real (owner posted)
 	frank    = "447700900123@s.whatsapp.net" // unknown (never replied, not saved)
@@ -262,8 +262,11 @@ func TestPromote(t *testing.T) {
 		t.Errorf("hidden contact matched by its push name: %s", out)
 	}
 
-	if out, isErr := run(t, on, up(frank, "inner")); !isErr {
-		t.Errorf("promote to inner allowed: %s", out)
+	if out, isErr := run(t, on, up(frank, "priority")); !isErr {
+		t.Errorf("promote to priority allowed: %s", out)
+	}
+	if out, isErr := run(t, on, up(frank, "inner")); !isErr { // the old name still parses, and is still refused
+		t.Errorf("promote to inner (old name) allowed: %s", out)
 	}
 	if err := h.st.SetLabel(ctx, model.Label{JID: building, Tier: model.TierUnknown, Source: "owner", SetBy: "owner"}); err != nil {
 		t.Fatal(err)

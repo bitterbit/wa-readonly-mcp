@@ -37,13 +37,13 @@ func TestCanDemote(t *testing.T) {
 		current, target model.Tier
 		ok              bool
 	}{
-		{model.TierInner, model.TierKnown, true},
+		{model.TierPriority, model.TierKnown, true},
 		{model.TierKnown, model.TierSpam, true},
 		{model.TierUnknown, model.TierSpam, true},
 		{model.TierReal, model.TierReal, false},
 		{model.TierSpam, model.TierSpam, false},
 		{model.TierUnknown, model.TierKnown, false},
-		{model.TierKnown, model.TierInner, false},
+		{model.TierKnown, model.TierPriority, false},
 		{model.TierKnown, model.TierUnset, false},
 	}
 	for _, tt := range tests {

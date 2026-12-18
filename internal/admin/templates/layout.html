@@ -30,8 +30,9 @@
 </body>
 </html>
 {{/* Shared pieces. Class names must stay literal here so Tailwind finds them. */}}
-{{define "pillcls"}}{{if eq . "inner"}}bg-emerald-50 text-emerald-700{{else if eq . "known"}}bg-sky-50 text-sky-700{{else if eq . "real"}}bg-slate-100 text-slate-600{{else if eq . "unknown"}}bg-amber-50 text-amber-700{{else}}bg-rose-50 text-rose-700{{end}}{{end}}
-{{define "tiertext"}}{{if eq . "inner"}}text-emerald-700{{else if eq . "known"}}text-sky-700{{else if eq . "real"}}text-slate-600{{else if eq . "unknown"}}text-amber-700{{else}}text-rose-700{{end}}{{end}}
+{{define "pillcls"}}{{if eq . "priority"}}bg-emerald-50 text-emerald-700{{else if eq . "known"}}bg-sky-50 text-sky-700{{else if eq . "real"}}bg-slate-100 text-slate-600{{else if eq . "unknown"}}bg-amber-50 text-amber-700{{else}}bg-rose-50 text-rose-700{{end}}{{end}}
+{{define "tiertext"}}{{if eq . "priority"}}text-emerald-700{{else if eq . "known"}}text-sky-700{{else if eq . "real"}}text-slate-600{{else if eq . "unknown"}}text-amber-700{{else}}text-rose-700{{end}}{{end}}
+{{define "tierdot"}}{{if eq . "priority"}}bg-emerald-500{{else if eq . "known"}}bg-sky-500{{else if eq . "real"}}bg-slate-400{{else if eq . "unknown"}}bg-amber-500{{else}}bg-rose-500{{end}}{{end}}
 {{define "pill"}}<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {{template "pillcls" .}}" title="{{.}}: {{meaning .}}">{{.}}</span>{{end}}
 {{define "flash"}}<p class="mb-4 rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">{{.}}</p>{{end}}
 {{define "error"}}<p class="mb-4 rounded-md bg-rose-50 px-3 py-1.5 text-sm text-rose-700">{{.}}</p>{{end}}

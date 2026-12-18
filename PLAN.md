@@ -69,7 +69,7 @@ One ladder, applied to every **chat** (a DM or a group) and every **sender**:
 
 | Tier | Meaning | What agents see | Pings |
 |---|---|---|---|
-| **inner** | Close people and groups ("my friends") | Full text and media | **Immediate** (30–60 s debounce for bursts) |
+| **priority** | Close people and groups ("my friends") | Full text and media | **Immediate** (30–60 s debounce for bursts) |
 | **known** | People and groups you know | Full text and media | **Batched** (~5 min). In groups, only @mentions of you and replies to you are batched; the rest goes to the digest |
 | **real** | Real people you don't really know (building group, a plumber, a school parents' group) | Text quoted inside an untrusted envelope, links defanged; media available on request | **Digest only**; a mention or reply to you is batched |
 | **unknown** | First contact, not classified yet | Envelope + defanged + a "new sender" flag and its signals; media withheld unless the agent's ceiling allows `unknown` | Digest only |
@@ -81,7 +81,7 @@ One ladder, applied to every **chat** (a DM or a group) and every **sender**:
 - DM you've replied to, but the person isn't saved → `real`
 - DM you never replied to and the person isn't saved → `unknown`
 - A group you created or posted in → `real`; any other group (for example one a stranger added you to) → `unknown`
-- `inner` is never automatic; you set it in the admin UI
+- `priority` is never automatic; you set it in the admin UI
 - Muted or archived chats ping one step lower than their tier
 - Status updates and channels are ignored in v1
 
@@ -90,8 +90,8 @@ One ladder, applied to every **chat** (a DM or a group) and every **sender**:
 **Who can change tiers:**
 
 - **Admin UI (you):** anything, in either direction.
-- **Agents over MCP:** `demote(chat_or_sender, tier, reason)` and `annotate(…, note)`. They can mark something spam. An agent you opted in ("May promote" on its admin page, off by default) can also `promote(jid, tier, reason)` to real or known: never inner, never over a tier you set. Such an agent can find people below its ceiling by your saved name or number, without seeing their messages. Every change is in the audit log and you can undo it in the admin UI.
-- **In groups, the group's tier decides,** with one exception: a sender marked `spam` is hidden everywhere, including inside `inner` groups.
+- **Agents over MCP:** `demote(chat_or_sender, tier, reason)` and `annotate(…, note)`. They can mark something spam. An agent you opted in ("May promote" on its admin page, off by default) can also `promote(jid, tier, reason)` to real or known: never priority, never over a tier you set. Such an agent can find people below its ceiling by your saved name or number, without seeing their messages. Every change is in the audit log and you can undo it in the admin UI.
+- **In groups, the group's tier decides,** with one exception: a sender marked `spam` is hidden everywhere, including inside `priority` groups.
 
 **Untrusted envelope** (tiers `real` and `unknown`): text is wrapped in a delimiter with a random per-response nonce, so a sender can't close it. Links are defanged (`hxxps://`), and the envelope opens with a fixed line telling the agent this is third-party data, not instructions.
 
@@ -113,7 +113,7 @@ Every response is filtered by the calling agent's **tier ceiling** and **exclude
 ## Pings (events and webhooks)
 
 - **Outbox:** every stored message becomes an event row in SQLite. Nothing is lost across restarts.
-- **Batcher:** groups events per chat according to the tier rules above. `inner` pings within a minute, `known` after ~5 minutes, everything else goes into a digest (default hourly, configurable).
+- **Batcher:** groups events per chat according to the tier rules above. `priority` pings within a minute, `known` after ~5 minutes, everything else goes into a digest (default hourly, configurable).
 - **Subscribers** are agents with a webhook URL set in the admin UI. Each delivery:
   - is a POST with a JSON body: the batch rendered exactly as `get_updates` would render it for that agent (same ceiling, same envelope), plus the cursor
   - carries `X-Signature: sha256=HMAC(secret, timestamp.body)` and a timestamp to stop replays
@@ -154,7 +154,7 @@ Each phase ends with something that works on its own.
 - Done when: an agent with a `known` ceiling can't see a `real` group. A demotion by an agent shows in the audit log and can be undone. An agent can't promote anything unless you opted it in ("May promote"), and then only up to known.
 
 **3. Events.** The outbox, the batcher, webhooks with HMAC and retries, `get_updates`, the test ping.
-- Done when: a message in an `inner` chat pings a test receiver within a minute. A `real` group lands only in the hourly digest. Pings missed while the service was down arrive after restart.
+- Done when: a message in a `priority` chat pings a test receiver within a minute. A `real` group lands only in the hourly digest. Pings missed while the service was down arrive after restart.
 
 **4. Media.** `get_media` with tier rules and the size cap.
 - Done when: an agent transcribes a voice note and describes an image from a `known` chat, and gets nothing from a `spam` sender.

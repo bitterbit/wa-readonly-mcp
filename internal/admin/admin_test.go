@@ -85,7 +85,7 @@ var (
 // 1. Without a session, every page redirects to login or setup, and every POST is refused.
 func TestNoSession(t *testing.T) {
 	h, st := newHandler(t)
-	form := url.Values{"jid": {"15555550103@s.whatsapp.net"}, "tier": {"inner"}, "name": {"x"}, "min_tier": {"known"}}
+	form := url.Values{"jid": {"15555550103@s.whatsapp.net"}, "tier": {"priority"}, "name": {"x"}, "min_tier": {"known"}}
 	check := func(want string) {
 		for _, p := range pages {
 			w := do(h, "GET", p, nil, nil)
@@ -120,7 +120,7 @@ func TestNoSession(t *testing.T) {
 func TestForeignOrigin(t *testing.T) {
 	h, st := newHandler(t)
 	c := setup(t, h)
-	form := url.Values{"jid": {"15555550103@s.whatsapp.net"}, "tier": {"inner"}}
+	form := url.Values{"jid": {"15555550103@s.whatsapp.net"}, "tier": {"priority"}}
 	for _, hdr := range []map[string]string{
 		{"Origin": "http://evil.example"},
 		{"Referer": "http://evil.example/page"},
@@ -137,7 +137,7 @@ func TestForeignOrigin(t *testing.T) {
 	if w := do(h, "POST", "/people/tier", form, map[string]string{"Origin": origin}, c); w.Code != http.StatusSeeOther {
 		t.Fatalf("same origin: got %d: %s", w.Code, w.Body)
 	}
-	if l, _ := st.Label(context.Background(), "15555550103@s.whatsapp.net"); l == nil || l.Tier != model.TierInner || l.SetBy != "owner" {
+	if l, _ := st.Label(context.Background(), "15555550103@s.whatsapp.net"); l == nil || l.Tier != model.TierPriority || l.SetBy != "owner" {
 		t.Fatalf("label after same-origin POST: %+v", l)
 	}
 }

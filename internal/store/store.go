@@ -83,6 +83,15 @@ func applySchema(db *sql.DB) error {
 			}
 		}
 	}
+	// The tier "inner" was renamed "priority".
+	for _, q := range []string{
+		`UPDATE labels SET tier = 'priority' WHERE tier = 'inner'`,
+		`UPDATE agents SET min_tier = 'priority' WHERE min_tier = 'inner'`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			return fmt.Errorf("rename inner to priority: %w", err)
+		}
+	}
 	return nil
 }
 

@@ -5,7 +5,7 @@
   <div class="w-52 min-w-0"><a href="/people/{{.JID}}" class="block truncate font-medium hover:underline">{{.Name}}</a><p class="truncate text-xs text-slate-400">{{.Meta}}</p></div>
   <p class="min-w-0 flex-1 truncate text-sm text-slate-500"><a href="/people?tab=all&amp;why={{.WhyKey}}" class="hover:underline">{{.Why}}</a>{{with .Warn}} <span class="text-amber-500" title="{{.}}">⚠</span>{{end}}</p>
   <div class="hidden items-center gap-1 group-focus-within:flex group-hover:flex">
-    {{$jid := .JID}}{{range .Others}}<button name="one" value="{{.}} {{$jid}}" title="{{meaning .}}" class="cursor-pointer rounded-full px-2 py-0.5 text-xs text-slate-500 {{if eq . "inner"}}hover:bg-emerald-50 hover:text-emerald-700{{else if eq . "known"}}hover:bg-sky-50 hover:text-sky-700{{else if eq . "real"}}hover:bg-slate-100 hover:text-slate-700{{else if eq . "unknown"}}hover:bg-amber-50 hover:text-amber-700{{else}}hover:bg-rose-50 hover:text-rose-700{{end}}">{{.}}</button>{{end}}
+    {{$jid := .JID}}{{range .Others}}<button name="one" value="{{.}} {{$jid}}" title="{{meaning .}}" class="cursor-pointer rounded-full px-2 py-0.5 text-xs text-slate-500 {{if eq . "priority"}}hover:bg-emerald-50 hover:text-emerald-700{{else if eq . "known"}}hover:bg-sky-50 hover:text-sky-700{{else if eq . "real"}}hover:bg-slate-100 hover:text-slate-700{{else if eq . "unknown"}}hover:bg-amber-50 hover:text-amber-700{{else}}hover:bg-rose-50 hover:text-rose-700{{end}}">{{.}}</button>{{end}}
   </div>
   <span class="w-24 shrink-0 text-right">{{with .Arrow}}<span class="mr-1 text-xs text-slate-400" title="{{$.ArrowTitle}}">{{.}}</span>{{end}}{{template "pill" .Tier}}</span>
 </li>
@@ -16,7 +16,6 @@
   <div class="flex items-center justify-between px-5 pt-4">
     <nav class="flex gap-1 text-sm">
       <a href="/people?tab=active" class="rounded-md px-3 py-1.5 {{if eq .Tab "active"}}bg-slate-900 font-medium text-white{{else}}text-slate-600 hover:bg-slate-100{{end}}">Active <span class="ml-1 {{if eq .Tab "active"}}text-slate-300{{else}}text-slate-400{{end}}">{{.Active}}</span></a>
-      <a href="/people?tab=inner" class="rounded-md px-3 py-1.5 {{if eq .Tab "inner"}}bg-slate-900 font-medium text-white{{else}}text-slate-600 hover:bg-slate-100{{end}}">Inner <span class="ml-1 {{if eq .Tab "inner"}}text-slate-300{{else}}text-slate-400{{end}}">{{.Inner}}</span></a>
       <a href="/people?tab=all" class="rounded-md px-3 py-1.5 {{if eq .Tab "all"}}bg-slate-900 font-medium text-white{{else}}text-slate-600 hover:bg-slate-100{{end}}">All <span class="ml-1 {{if eq .Tab "all"}}text-slate-300{{else}}text-slate-400{{end}}">{{.All}}</span></a>
     </nav>
     <form method="get" action="/people" role="search">
@@ -44,30 +43,27 @@
     <input type="hidden" name="back" value="{{.Back}}">
     <ul class="divide-y divide-slate-100">
       {{range .Rows}}{{template "row" .}}{{else}}
-      <li class="px-5 py-6 text-center text-sm text-slate-400">{{if eq .Tab "inner"}}No inner chats yet.{{else if eq .Tab "active"}}Nothing active in the last 30 days.{{else}}No chats match.{{end}}</li>
+      <li class="px-5 py-6 text-center text-sm text-slate-400">{{if eq .TierFilter "priority"}}No priority chats yet.{{else if eq .Tab "active"}}Nothing active in the last 30 days.{{else}}No chats match.{{end}}</li>
       {{end}}
     </ul>
-    {{if .Rows}}<div class="order-first flex h-10 items-center gap-3 border-b border-slate-100 px-5 text-xs text-slate-500 group-has-[:checked]/list:hidden">
+    {{if .Rows}}<div class="order-first flex h-12 items-center gap-3 border-b border-slate-100 px-5 text-xs text-slate-500 group-has-[:checked]/list:hidden">
       <a href="{{.SelURL}}" class="flex items-center gap-3 hover:text-slate-900"><span class="size-4 rounded-sm border border-slate-300 bg-white"></span>Select all{{if .MoreThanPage}} on this page{{end}}</a>
     </div>{{end}}
     {{/* The bulk bar comes after the rows in the page so its CSS counter sees every checked box; order-first shows it on top. */}}
-    <div class="order-first hidden h-10 items-center gap-2 border-b border-slate-100 bg-slate-50 px-5 text-xs text-slate-500 group-has-[:checked]/list:flex">
-      <span class="font-medium text-slate-700 after:content-[counter(picked)_'_selected'] group-has-[[name=every]:checked]/list:hidden"></span>
-      <span class="hidden font-medium text-slate-700 group-has-[[name=every]:checked]/list:inline">All {{.TotalNum}} selected</span>
-      {{if and .SelAll .MoreThanPage}}<label class="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-slate-600 hover:bg-slate-100"><input type="checkbox" name="every" value="1" class="size-3.5 accent-slate-900"> all {{.TotalNum}} matching, not just this page</label>
+    <div class="order-first hidden h-12 items-center gap-3 border-b border-slate-200 bg-slate-50 px-5 text-xs group-has-[:checked]/list:flex">
+      <span class="font-semibold text-slate-900 after:content-[counter(picked)_'_selected'] group-has-[[name=every]:checked]/list:hidden"></span>
+      <span class="hidden font-semibold text-slate-900 group-has-[[name=every]:checked]/list:inline">All {{.TotalNum}} selected</span>
+      {{if and .SelAll .MoreThanPage}}<label class="flex cursor-pointer items-center gap-1.5 text-slate-600 hover:text-slate-900"><input type="checkbox" name="every" value="1" class="size-3.5 accent-slate-900">all {{.TotalNum}} matching</label>
       <input type="hidden" name="tab" value="{{.FilterTab}}"><input type="hidden" name="why" value="{{.FilterWhy}}"><input type="hidden" name="q" value="{{.FilterQ}}"><input type="hidden" name="tier_filter" value="{{.TierFilter}}">{{end}}
-      <span class="text-slate-300">·</span>
-      <span>Set to</span>
-      {{if ne $.TierFilter "inner"}}<button name="tier" value="inner" title="{{meaning "inner"}}" class="cursor-pointer rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 ring-emerald-300 hover:ring-1">inner</button>{{end}}
-      {{if ne $.TierFilter "known"}}<button name="tier" value="known" title="{{meaning "known"}}" class="cursor-pointer rounded-full bg-sky-50 px-2 py-0.5 text-sky-700 ring-sky-300 hover:ring-1">known</button>{{end}}
-      {{if ne $.TierFilter "real"}}<button name="tier" value="real" title="{{meaning "real"}}" class="cursor-pointer rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 ring-slate-300 hover:ring-1">real</button>{{end}}
-      {{if ne $.TierFilter "unknown"}}<button name="tier" value="unknown" title="{{meaning "unknown"}}" class="cursor-pointer rounded-full bg-amber-50 px-2 py-0.5 text-amber-700 ring-amber-300 hover:ring-1">unknown</button>{{end}}
-      {{if ne $.TierFilter "spam"}}<button name="tier" value="spam" title="{{meaning "spam"}}" class="cursor-pointer rounded-full bg-rose-50 px-2 py-0.5 text-rose-700 ring-rose-300 hover:ring-1">spam</button>{{end}}
-      <span class="text-slate-300">·</span>
-      <button name="tier" value="automatic" title="back to the rule that set it" class="cursor-pointer rounded-full px-2 py-0.5 text-slate-500 hover:bg-slate-100">automatic</button>
-      <a href="{{.ClearSelURL}}" class="ml-auto text-slate-400 hover:text-slate-900">Clear</a>
+      <span class="h-5 w-px bg-slate-200"></span>
+      <span class="text-slate-500">Move to</span>
+      <div class="flex items-center gap-1.5">
+        {{range .Tiers}}{{if ne . $.TierFilter}}<button name="tier" value="{{.}}" title="{{meaning .}}" class="flex cursor-pointer items-center gap-1.5 rounded-md bg-white px-2.5 py-1 font-medium text-slate-700 shadow-xs ring-1 ring-slate-200 hover:ring-slate-400"><span class="size-2 rounded-full {{template "tierdot" .}}"></span>{{.}}</button>{{end}}{{end}}
+        <button name="tier" value="automatic" title="back to the rule that set it" class="cursor-pointer rounded-md px-2.5 py-1 font-medium text-slate-500 ring-1 ring-transparent hover:bg-white hover:ring-slate-200">automatic</button>
+      </div>
+      <a href="{{.ClearSelURL}}" class="ml-auto text-slate-500 hover:text-slate-900">Clear</a>
     </div>
-    {{if eq .Tab "inner"}}
+    {{if eq .TierFilter "priority"}}
     <p class="border-t border-slate-100 px-5 pt-4 pb-1 text-xs font-semibold tracking-wider text-slate-400 uppercase">Suggested</p>
     <ul class="divide-y divide-slate-100">
       {{range .Suggest}}
@@ -75,7 +71,7 @@
         <span class="size-4"></span>
         <div class="w-52 min-w-0"><a href="/people/{{.JID}}" class="block truncate font-medium hover:underline">{{.Name}}</a><p class="truncate text-xs text-slate-400">{{.Meta}}</p></div>
         <p class="flex-1 text-sm text-slate-500">{{.Sent}} sent · 30d</p>
-        <button name="one" value="inner {{.JID}}" class="cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-300 hover:bg-emerald-50">+ inner</button>
+        <button name="one" value="priority {{.JID}}" class="cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-300 hover:bg-emerald-50">+ priority</button>
       </li>
       {{else}}
       <li class="px-5 py-3 text-sm text-slate-400">No suggestions: they are known or real chats you wrote in during the last 30 days.</li>

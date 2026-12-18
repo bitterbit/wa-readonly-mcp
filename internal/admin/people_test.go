@@ -115,8 +115,8 @@ func TestBulkRaiseConfirms(t *testing.T) {
 	}
 
 	// A row's own button wins over checked boxes, and a single raise applies at once.
-	w = do(h, "POST", "/people/tier", url.Values{"jid": {pSaved, pStranger}, "tier": {"spam"}, "one": {"inner " + pGroup}}, sameOrigin, c)
-	if w.Code != http.StatusSeeOther || tierOf(t, st, pGroup) != "inner" || tierOf(t, st, pSaved) != "spam" {
+	w = do(h, "POST", "/people/tier", url.Values{"jid": {pSaved, pStranger}, "tier": {"spam"}, "one": {"priority " + pGroup}}, sameOrigin, c)
+	if w.Code != http.StatusSeeOther || tierOf(t, st, pGroup) != "priority" || tierOf(t, st, pSaved) != "spam" {
 		t.Fatalf("row button: %d, group %s", w.Code, tierOf(t, st, pGroup))
 	}
 }
@@ -260,7 +260,7 @@ func TestSelectAllAndLegend(t *testing.T) {
 
 	// Select all ticks every row on the page; the bulk bar's Clear reloads it with none ticked.
 	body := do(h, "GET", "/people?tab=all&sel=all", nil, nil, c).Body.String()
-	if strings.Count(body, `name="jid" value=`) != 3 || strings.Count(body, ` checked aria-label="Select`) != 3 || !strings.Contains(body, `<a href="/people?tab=all" class="ml-auto text-slate-400 hover:text-slate-900">Clear</a>`) {
+	if strings.Count(body, `name="jid" value=`) != 3 || strings.Count(body, ` checked aria-label="Select`) != 3 || !strings.Contains(body, `<a href="/people?tab=all" class="ml-auto text-slate-500 hover:text-slate-900">Clear</a>`) {
 		t.Fatalf("select all: rows not all ticked")
 	}
 	if body := do(h, "GET", "/people?tab=all", nil, nil, c).Body.String(); strings.Contains(body, ` checked aria-label="Select`) || !strings.Contains(body, "Select all") {

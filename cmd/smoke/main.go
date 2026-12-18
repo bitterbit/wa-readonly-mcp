@@ -146,7 +146,7 @@ func main() {
 		fail("known agent's list_chats is empty")
 	}
 	for _, c := range chats.Chats {
-		if c.Tier != "inner" && c.Tier != "known" {
+		if c.Tier != "priority" && c.Tier != "known" {
 			fail("known agent sees %s at tier %q", c.JID, c.Tier)
 		}
 	}

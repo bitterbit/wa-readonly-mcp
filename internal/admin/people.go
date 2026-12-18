@@ -21,7 +21,7 @@ import (
 // ---- people and groups: the list, one profile, tier changes and undo ----
 
 // tierNames is the ladder as strings, most trusted first.
-var tierNames = []string{"inner", "known", "real", "unknown", "spam"}
+var tierNames = []string{"priority", "known", "real", "unknown", "spam"}
 
 // whyTexts are the short texts for why keys (trust.Reason, owner and agent).
 var whyTexts = map[string]string{
@@ -46,7 +46,7 @@ func whyLine(why string, l *model.Label) string {
 	return whyTexts[why]
 }
 
-// listRow is one row of the People list (or an Inner suggestion). Names are untrusted text.
+// listRow is one row of the People list (or a priority suggestion). Names are untrusted text.
 type listRow struct {
 	JID, Name, Meta   string
 	Why, WhyKey       string
@@ -93,8 +93,11 @@ func listFilter(v url.Values) (tab, why, q string, tier model.Tier) {
 	if t, err := model.ParseTier(v.Get("tier")); err == nil {
 		tier = t // unset: any
 	}
+	if tab == "inner" { // the old Inner tab: every priority chat
+		tab, tier = "all", model.TierPriority
+	}
 	switch {
-	case tab == "active" || tab == "inner" || tab == "all":
+	case tab == "active" || tab == "all":
 	case why != "" || q != "":
 		tab = "all"
 	default:
@@ -151,7 +154,7 @@ func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 	data := s.flash(r, map[string]any{
 		"Tab": tab, "Q": q, "Why": why, "WhyText": whyTexts[why], "Total": list.Total,
 		"Rows": rows, "Suggest": suggest, "Tiers": tierNames, "TierFilter": tierName, "TierChips": chips,
-		"Active": num(list.Active), "Inner": num(list.Inner), "All": num(list.All),
+		"Active": num(list.Active), "All": num(list.All),
 		"ClearWhyURL": peopleURL("all", "", q, tierName, 1), "ClearQURL": peopleURL("all", why, "", tierName, 1),
 		"SelAll": selAll, "TotalNum": num(list.Total), "MoreThanPage": list.Total > len(rows),
 		"FilterTab": tab, "FilterWhy": why, "FilterQ": q,
