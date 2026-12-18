@@ -10,19 +10,20 @@
 </div>
 {{end}}
 <table>
-  <thead><tr><th>Name</th><th>Min tier</th><th>Excluded chats</th><th>Webhook</th><th>Created</th><th>State</th></tr></thead>
+  <thead><tr><th>Name</th><th>Min tier</th><th>May upgrade</th><th>Excluded chats</th><th>Webhook</th><th>Created</th><th>State</th></tr></thead>
   <tbody>
   {{range .Agents}}
   <tr>
     <td><a href="/agents/{{.ID}}">{{.Name}}</a></td>
     <td><span class="tier tier-{{.MinTier}}">{{.MinTier}}</span></td>
+    <td>{{if .CanUpgrade}}yes{{else}}<span class="muted">no</span>{{end}}</td>
     <td>{{len .ExcludedChats}}</td>
     <td>{{if .WebhookURL}}{{.WebhookURL}}{{else}}<span class="muted">none</span>{{end}}</td>
     <td>{{when .CreatedAt}}</td>
     <td>{{if .RevokedAt.IsZero}}<span class="ok">active</span>{{else}}<span class="muted">revoked {{when .RevokedAt}}</span>{{end}}</td>
   </tr>
   {{else}}
-  <tr><td colspan="6" class="muted">No agents yet.</td></tr>
+  <tr><td colspan="7" class="muted">No agents yet.</td></tr>
   {{end}}
   </tbody>
 </table>
@@ -34,7 +35,9 @@
       {{range .Tiers}}<option value="{{.}}"{{if eq .String "known"}} selected{{end}}>{{.}}</option>{{end}}
     </select>
   </label>
+  <label class="check"><input type="checkbox" name="can_upgrade" value="1"> May upgrade</label>
   <button>Create</button>
 </form>
+<p class="muted">May upgrade: raise a chat or person to real or known through the MCP <code>upgrade</code> tool, and find people below its min tier by your saved name or number (never their messages). Never inner, never over a tier you set.</p>
 <p class="muted">An agent sees only chats at its min tier or above. Lower means it sees more.</p>
 {{end}}

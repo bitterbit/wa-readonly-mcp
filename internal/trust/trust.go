@@ -111,6 +111,20 @@ func CanDemote(current, target model.Tier) error {
 	return nil
 }
 
+// MaxUpgrade is the highest tier an agent may raise anything to. Only the owner sets inner.
+const MaxUpgrade = model.TierKnown
+
+var ErrUpgrade = errors.New("an agent can only raise a tier to real or known, and only above the current one; inner is set by the owner in the admin UI")
+
+// CanUpgrade checks an agent's upgrade request: target must be strictly above current and at most MaxUpgrade.
+// The caller also checks that the agent is allowed to upgrade and that the owner didn't set the current tier.
+func CanUpgrade(current, target model.Tier) error {
+	if target <= current || target > MaxUpgrade || target < model.TierUnknown {
+		return ErrUpgrade
+	}
+	return nil
+}
+
 // NewNonce returns a fresh random nonce for one response's envelope delimiters.
 func NewNonce() string {
 	b := make([]byte, 8)

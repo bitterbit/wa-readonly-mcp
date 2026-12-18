@@ -42,13 +42,13 @@ func (s *Store) CreateAgent(ctx context.Context, name string, minTier model.Tier
 	return a, token, s.Audit(ctx, model.AuditEntry{Actor: "owner", Action: "agent.create", Target: name, Detail: mustJSON(a)})
 }
 
-const agentCols = `id, name, min_tier, excluded_chats, webhook_url, webhook_secret, created_at, revoked_at`
+const agentCols = `id, name, min_tier, excluded_chats, webhook_url, webhook_secret, created_at, revoked_at, can_upgrade`
 
 func scanAgent(sc interface{ Scan(...any) error }) (model.Agent, error) {
 	var a model.Agent
 	var tier, excluded string
 	var created, revoked int64
-	if err := sc.Scan(&a.ID, &a.Name, &tier, &excluded, &a.WebhookURL, &a.WebhookSecret, &created, &revoked); err != nil {
+	if err := sc.Scan(&a.ID, &a.Name, &tier, &excluded, &a.WebhookURL, &a.WebhookSecret, &created, &revoked, &a.CanUpgrade); err != nil {
 		return a, err
 	}
 	var err error
@@ -97,14 +97,14 @@ func (s *Store) Agents(ctx context.Context) ([]model.Agent, error) {
 	return out, rows.Err()
 }
 
-// UpdateAgent saves MinTier, ExcludedChats, WebhookURL and WebhookSecret (owner only).
+// UpdateAgent saves MinTier, ExcludedChats, WebhookURL, WebhookSecret and CanUpgrade (owner only).
 func (s *Store) UpdateAgent(ctx context.Context, a model.Agent) error {
 	if a.ExcludedChats == nil {
 		a.ExcludedChats = []string{}
 	}
 	ex, _ := json.Marshal(a.ExcludedChats)
-	_, err := s.db.ExecContext(ctx, `UPDATE agents SET min_tier = ?, excluded_chats = ?, webhook_url = ?, webhook_secret = ? WHERE id = ?`,
-		a.MinTier.String(), string(ex), a.WebhookURL, a.WebhookSecret, a.ID)
+	_, err := s.db.ExecContext(ctx, `UPDATE agents SET min_tier = ?, excluded_chats = ?, webhook_url = ?, webhook_secret = ?, can_upgrade = ? WHERE id = ?`,
+		a.MinTier.String(), string(ex), a.WebhookURL, a.WebhookSecret, a.CanUpgrade, a.ID)
 	if err != nil {
 		return err
 	}

@@ -304,6 +304,13 @@ func (s *server) createAgent(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if r.PostFormValue("can_upgrade") != "" {
+		a.CanUpgrade = true
+		if err := s.d.Store.UpdateAgent(r.Context(), a); err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
 	// The token is in this response only, never in a URL or the store.
 	s.renderAgents(w, r, http.StatusOK, map[string]any{"NewAgent": a, "Token": token})
 }
@@ -395,6 +402,7 @@ func (s *server) updateAgent(w http.ResponseWriter, r *http.Request) {
 	a.MinTier = tier
 	a.ExcludedChats = r.PostForm["excluded"]
 	a.WebhookURL = hook
+	a.CanUpgrade = r.PostForm.Get("can_upgrade") != ""
 	a.WebhookSecret = strings.TrimSpace(r.PostForm.Get("webhook_secret"))
 	flash := "Saved."
 	if r.PostForm.Get("generate_secret") != "" {

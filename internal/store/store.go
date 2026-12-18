@@ -39,9 +39,9 @@ func Open(path string) (*Store, error) {
 	}
 	// One connection: SQLite has one writer anyway, and this avoids SQLITE_BUSY entirely.
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if err := applySchema(db); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("apply schema: %w", err)
+		return nil, err
 	}
 	s := &Store{db: db}
 	if err := s.SetKV(context.Background(), "schema_version", schemaVersion); err != nil {
@@ -58,10 +58,32 @@ func OpenMemory() (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if err := applySchema(db); err != nil {
 		return nil, err
 	}
 	return &Store{db: db}, nil
+}
+
+// applySchema creates missing tables, then adds columns that older databases lack.
+// CREATE TABLE IF NOT EXISTS never changes an existing table, so each new column needs a line here.
+func applySchema(db *sql.DB) error {
+	if _, err := db.Exec(schema); err != nil {
+		return fmt.Errorf("apply schema: %w", err)
+	}
+	for _, c := range []struct{ table, column, def string }{
+		{"agents", "can_upgrade", "INTEGER NOT NULL DEFAULT 0"},
+	} {
+		var n int
+		if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info(?) WHERE name = ?`, c.table, c.column).Scan(&n); err != nil {
+			return fmt.Errorf("migrate %s.%s: %w", c.table, c.column, err)
+		}
+		if n == 0 {
+			if _, err := db.Exec(`ALTER TABLE ` + c.table + ` ADD COLUMN ` + c.column + ` ` + c.def); err != nil {
+				return fmt.Errorf("migrate %s.%s: %w", c.table, c.column, err)
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }
