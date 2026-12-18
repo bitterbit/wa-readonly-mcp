@@ -1,0 +1,4 @@
+/* Input for `make css`. The admin is styled with utility classes in templates/*.html;
+   static/style.css is generated from this file and committed. Don't edit style.css by hand. */
+@import "tailwindcss" source(none);
+@source "./templates";

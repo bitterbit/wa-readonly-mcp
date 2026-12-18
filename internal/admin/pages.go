@@ -158,17 +158,6 @@ type personRow struct {
 	NoteCount int
 }
 
-// peopleTable is what the "rows" template gets: the rows plus what each row's form needs.
-type peopleTable struct {
-	Rows  []personRow
-	Back  string
-	Tiers []model.Tier
-}
-
-func table(rows []personRow, back string, tiers []model.Tier) peopleTable {
-	return peopleTable{rows, back, tiers}
-}
-
 func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := strings.TrimSpace(r.URL.Query().Get("q"))

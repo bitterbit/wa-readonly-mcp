@@ -1,40 +1,27 @@
 {{define "title"}}People and groups{{end}}
-{{define "rows"}}
-<table class="people">
-  <thead><tr><th>Name</th><th>Tier</th><th>Signals</th><th>Agent notes</th><th>Change tier</th></tr></thead>
-  <tbody>
-  {{range .Rows}}
-  <tr>
-    <td><strong>{{.Name}}</strong>{{if .IsGroup}} <span class="tag">group</span>{{end}}<br><code class="muted">{{.JID}}</code></td>
-    <td><span class="tier tier-{{.Tier}}">{{.Tier}}</span><br>
-      {{with .Label}}<span class="muted">label by {{.SetBy}} ({{.Source}}), {{when .SetAt}}{{with .Reason}}: “{{.}}”{{end}}</span>{{else}}<span class="muted">default</span>{{end}}</td>
-    <td>{{range .Signals}}<span class="tag">{{.}}</span> {{else}}<span class="muted">none</span>{{end}}</td>
-    <td>{{if .NoteCount}}{{.NoteCount}}{{else}}<span class="muted">none</span>{{end}}</td>
-    <td>
-      <form method="post" action="/people/tier" class="tierform">
-        <input type="hidden" name="jid" value="{{.JID}}">
-        <input type="hidden" name="back" value="{{$.Back}}">
-        <select name="tier">
-          {{$cur := .Tier}}
-          {{range $.Tiers}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
-          <option value="default">reset to default</option>
-        </select>
-        <input type="text" name="reason" placeholder="reason (optional)" maxlength="200">
-        <button>Set</button>
-      </form>
-    </td>
-  </tr>
-  {{end}}
-  </tbody>
-</table>
-{{end}}
 {{define "content"}}
-<h1>People and groups</h1>
-<form method="get" action="/people" class="row">
-  <label>Search <input type="search" name="q" value="{{.Q}}" placeholder="name or number"></label>
-  <button>Show</button>
-</form>
-<h2>Chats, most recent first ({{.Total}})</h2>
-{{if .Rows}}{{template "rows" (table .Rows .Back .Tiers)}}{{else}}<p class="muted">No chats.</p>{{end}}
-<p>{{with .Prev}}<a href="/people?q={{$.Q}}&amp;page={{.}}">← Previous 50</a> {{end}}{{with .Next}}<a href="/people?q={{$.Q}}&amp;page={{.}}">Next 50 →</a>{{end}}</p>
+<div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+  <div class="flex items-center justify-between px-5 py-4">
+    <h1 class="text-xl font-semibold">People and groups <span class="text-sm font-normal text-slate-400">{{.Total}}</span></h1>
+    <form method="get" action="/people"><input type="search" name="q" value="{{.Q}}" placeholder="Search" class="w-48 rounded-md border border-slate-200 px-3 py-1.5 text-sm focus:ring-2 focus:ring-slate-300 focus:outline-none"></form>
+  </div>
+  <ul class="divide-y divide-slate-100 border-t border-slate-100">
+  {{range .Rows}}
+  <li class="flex items-center gap-3 px-5 py-2">
+    <div class="w-52 min-w-0"><p class="truncate font-medium">{{.Name}}</p><p class="truncate font-mono text-xs text-slate-400">{{.JID}}</p></div>
+    <p class="flex-1 truncate text-xs text-slate-500">{{range .Signals}}{{.}} · {{end}}</p>
+    <form method="post" action="/people/tier" class="flex items-center gap-1 text-xs">
+      <input type="hidden" name="jid" value="{{.JID}}"><input type="hidden" name="back" value="{{$.Back}}">
+      <select name="tier" class="rounded-md border border-slate-200 bg-white px-1 py-0.5">
+        {{$cur := .Tier}}{{range $.Tiers}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
+        <option value="default">automatic</option>
+      </select>
+      <button class="cursor-pointer rounded-md px-2 py-0.5 ring-1 ring-slate-200">Set</button>
+    </form>
+    <span class="w-20 text-right">{{template "pill" .Tier.String}}</span>
+  </li>
+  {{else}}<li class="px-5 py-3 text-sm text-slate-400">No chats.</li>{{end}}
+  </ul>
+  <div class="flex justify-end gap-4 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">{{with .Prev}}<a href="/people?q={{$.Q}}&amp;page={{.}}">← Previous 50</a>{{end}}{{with .Next}}<a href="/people?q={{$.Q}}&amp;page={{.}}">Next 50 →</a>{{end}}</div>
+</div>
 {{end}}

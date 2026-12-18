@@ -1,17 +1,21 @@
 {{define "title"}}Pair{{end}}
 {{define "head"}}{{if .Status.NeedsQR}}<meta http-equiv="refresh" content="5">{{end}}{{end}}
 {{define "content"}}
-<h1>Pair</h1>
-<table class="kv">
-  <tr><th>Connected</th><td>{{if .Status.Connected}}<span class="ok">yes</span>{{else}}<span class="warn">no</span>{{end}}</td></tr>
-  <tr><th>Needs QR</th><td>{{if .Status.NeedsQR}}yes{{else}}no{{end}}</td></tr>
-  <tr><th>Mode</th><td>{{.Status.Mode}}</td></tr>
-</table>
-{{if .ShowQR}}
-<p>On your phone: WhatsApp → Settings → Linked devices → Link a device, then scan this code. The page refreshes every 5 seconds.</p>
-<img class="qr" src="/pair/qr.png" alt="WhatsApp pairing QR code" width="320" height="320">
-{{else if .Status.NeedsQR}}
-<p>Waiting for a pairing code… The page refreshes every 5 seconds.</p>
-{{end}}
-<p class="muted">To unlink, remove this device from your phone (WhatsApp → Settings → Linked devices). There is no unlink button here.</p>
+<div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+  <h1 class="border-b border-slate-100 px-6 py-4 text-xl font-semibold">Pair</h1>
+  <dl class="grid grid-cols-[12rem_1fr] gap-x-6 gap-y-2 px-6 py-5 text-sm">
+    <dt class="text-slate-400">Connected</dt><dd>{{if .Status.Connected}}<span class="font-medium text-emerald-700">yes</span>{{else}}<span class="font-medium text-amber-700">no</span>{{end}}</dd>
+    <dt class="text-slate-400">Needs QR</dt><dd>{{if .Status.NeedsQR}}yes{{else}}no{{end}}</dd>
+    <dt class="text-slate-400">Mode</dt><dd>{{.Status.Mode}}</dd>
+  </dl>
+  <div class="space-y-3 px-6 pb-6 text-sm">
+    {{if .ShowQR}}
+    <p>On your phone: WhatsApp → Settings → Linked devices → Link a device, then scan this code. The page refreshes every 5 seconds.</p>
+    <img class="rounded-lg border-8 border-white ring-1 ring-slate-200 [image-rendering:pixelated]" src="/pair/qr.png" alt="WhatsApp pairing QR code" width="320" height="320">
+    {{else if .Status.NeedsQR}}
+    <p>Waiting for a pairing code… The page refreshes every 5 seconds.</p>
+    {{end}}
+    <p class="text-slate-500">To unlink, remove this device from your phone (WhatsApp → Settings → Linked devices). There is no unlink button here.</p>
+  </div>
+</div>
 {{end}}

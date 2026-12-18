@@ -1,11 +1,17 @@
 {{define "title"}}Set a password{{end}}
 {{define "content"}}
-<h1>Set an admin password</h1>
-<p>First run: choose the password for this admin UI. At least {{.Min}} characters. It is stored as a bcrypt hash.</p>
-{{with .Error}}<p class="error">{{.}}</p>{{end}}
-<form method="post" action="/setup" class="stack">
-  <label>Password <input type="password" name="password" minlength="{{.Min}}" required autocomplete="new-password"></label>
-  <label>Again <input type="password" name="confirm" minlength="{{.Min}}" required autocomplete="new-password"></label>
-  <button>Set password</button>
-</form>
+<div class="mx-auto mt-10 max-w-sm rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+  <h1 class="text-xl font-semibold">Set an admin password</h1>
+  <p class="mt-2 mb-4 text-sm text-slate-500">First run: choose the password for this admin UI. At least {{.Min}} characters. It is stored as a bcrypt hash.</p>
+  {{with .Error}}{{template "error" .}}{{end}}
+  <form method="post" action="/setup" class="flex flex-col gap-3">
+    <label class="flex flex-col gap-1 text-sm text-slate-600">Password
+      <input type="password" name="password" minlength="{{.Min}}" required autocomplete="new-password" class="rounded-md border border-slate-200 px-3 py-1.5 text-slate-800 focus:ring-2 focus:ring-slate-300 focus:outline-none">
+    </label>
+    <label class="flex flex-col gap-1 text-sm text-slate-600">Again
+      <input type="password" name="confirm" minlength="{{.Min}}" required autocomplete="new-password" class="rounded-md border border-slate-200 px-3 py-1.5 text-slate-800 focus:ring-2 focus:ring-slate-300 focus:outline-none">
+    </label>
+    <button class="cursor-pointer rounded-md bg-slate-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-700">Set password</button>
+  </form>
+</div>
 {{end}}

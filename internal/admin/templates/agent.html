@@ -1,38 +1,52 @@
 {{define "title"}}Agent {{.Agent.Name}}{{end}}
 {{define "content"}}
-<p><a href="/agents">← Agents</a></p>
-<h1>Agent: {{.Agent.Name}}</h1>
-{{with .Flash}}<p class="flash">{{.}}</p>{{end}}
-{{with .Error}}<p class="error">{{.}}</p>{{end}}
-{{if .Revoked}}
-<p class="warn">Revoked {{when .Agent.RevokedAt}}. Its token no longer works.</p>
-{{else}}
-<form method="post" action="/agents/{{.Agent.ID}}" class="stack">
-  <label>Min tier
-    <select name="min_tier">
-      {{$cur := .Agent.MinTier}}
-      {{range .Tiers}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
-    </select>
-  </label>
-  <label class="check"><input type="checkbox" name="can_promote" value="1"{{if .Agent.CanPromote}} checked{{end}}> May promote</label>
-  <p class="muted">May promote: raise a chat or person to real or known through the MCP <code>promote</code> tool, and find people below its min tier by your saved name or number (never their messages). Never inner, never over a tier you set.</p>
-  <fieldset>
-    <legend>Excluded chats (never visible to this agent)</legend>
-    {{range .Chats}}
-    <label class="check"><input type="checkbox" name="excluded" value="{{.JID}}"{{if .Excluded}} checked{{end}}> {{.Name}} <code class="muted">{{.JID}}</code></label>
-    {{else}}<p class="muted">No chats yet.</p>{{end}}
-  </fieldset>
-  <label>Webhook URL <input type="url" name="webhook_url" value="{{.Agent.WebhookURL}}" placeholder="https://example.org/hook" size="60"></label>
-  <label>Webhook secret <input type="text" name="webhook_secret" value="{{.Agent.WebhookSecret}}" size="70" class="mono" autocomplete="off"></label>
-  <div class="row">
-    <button>Save</button>
-    <button name="generate_secret" value="1">Save and generate a new secret</button>
+<div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+  <div class="px-6 pt-5"><a href="/agents" class="text-sm text-slate-500 hover:text-slate-900">← Agents</a></div>
+  <h1 class="px-6 pt-2 pb-4 text-xl font-semibold">Agent: {{.Agent.Name}}</h1>
+  <div class="px-6">
+    {{with .Flash}}{{template "flash" .}}{{end}}
+    {{with .Error}}{{template "error" .}}{{end}}
   </div>
-</form>
-<h2>Test</h2>
-<form method="post" action="/agents/{{.Agent.ID}}/ping" class="inline"><button>Send test ping</button></form>
-<h2>Revoke</h2>
-<p>Revoking stops this token at once. It can't be undone; create a new agent instead.</p>
-<form method="post" action="/agents/{{.Agent.ID}}/revoke" class="inline"><button class="danger">Revoke {{.Agent.Name}}</button></form>
-{{end}}
+  {{if .Revoked}}
+  <p class="mx-6 mb-6 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Revoked {{when .Agent.RevokedAt}}. Its token no longer works.</p>
+  {{else}}
+  <form method="post" action="/agents/{{.Agent.ID}}" class="space-y-5 border-t border-slate-100 px-6 py-5 text-sm">
+    <label class="flex flex-col gap-1 text-slate-600">Min tier
+      <select name="min_tier" class="w-40 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-slate-800">
+        {{$cur := .Agent.MinTier}}
+        {{range .Tiers}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
+    <div>
+      <label class="flex items-center gap-2"><input type="checkbox" name="can_promote" value="1"{{if .Agent.CanPromote}} checked{{end}} class="size-4 accent-slate-900"> May promote</label>
+      <p class="mt-1 text-xs text-slate-500">May promote: raise a chat or person to real or known through the MCP <code class="font-mono">promote</code> tool, and find people below its min tier by your saved name or number (never their messages). Never inner, never over a tier you set.</p>
+    </div>
+    <fieldset class="rounded-lg ring-1 ring-slate-200">
+      <legend class="ml-2 px-1 text-slate-600">Excluded chats (never visible to this agent)</legend>
+      <div class="max-h-80 divide-y divide-slate-100 overflow-y-auto">
+      {{range .Chats}}
+      <label class="flex items-center gap-3 px-3 py-1.5 has-[:checked]:bg-slate-50"><input type="checkbox" name="excluded" value="{{.JID}}"{{if .Excluded}} checked{{end}} class="size-4 accent-slate-900"> <span class="truncate">{{.Name}}</span> <code class="ml-auto font-mono text-xs text-slate-400">{{.JID}}</code></label>
+      {{else}}<p class="px-3 py-2 text-slate-400">No chats yet.</p>{{end}}
+      </div>
+    </fieldset>
+    <label class="flex flex-col gap-1 text-slate-600">Webhook URL <input type="url" name="webhook_url" value="{{.Agent.WebhookURL}}" placeholder="https://example.org/hook" class="rounded-md border border-slate-200 px-3 py-1.5 text-slate-800 focus:ring-2 focus:ring-slate-300 focus:outline-none"></label>
+    <label class="flex flex-col gap-1 text-slate-600">Webhook secret <input type="text" name="webhook_secret" value="{{.Agent.WebhookSecret}}" autocomplete="off" class="rounded-md border border-slate-200 px-3 py-1.5 font-mono text-xs text-slate-800 focus:ring-2 focus:ring-slate-300 focus:outline-none"></label>
+    <div class="flex gap-2">
+      <button class="cursor-pointer rounded-md bg-slate-900 px-4 py-1.5 font-medium text-white hover:bg-slate-700">Save</button>
+      <button name="generate_secret" value="1" class="cursor-pointer rounded-md px-4 py-1.5 ring-1 ring-slate-200 hover:bg-slate-50">Save and generate a new secret</button>
+    </div>
+  </form>
+  <div class="grid grid-cols-[10rem_1fr] gap-6 border-t border-slate-100 px-6 py-5 text-sm">
+    <h2 class="font-medium">Test</h2>
+    <form method="post" action="/agents/{{.Agent.ID}}/ping"><button class="cursor-pointer rounded-md px-4 py-1.5 ring-1 ring-slate-200 hover:bg-slate-50">Send test ping</button></form>
+  </div>
+  <div class="grid grid-cols-[10rem_1fr] gap-6 border-t border-slate-100 px-6 py-5 text-sm">
+    <h2 class="font-medium">Revoke</h2>
+    <div class="space-y-3">
+      <p class="text-slate-500">Revoking stops this token at once. It can't be undone; create a new agent instead.</p>
+      <form method="post" action="/agents/{{.Agent.ID}}/revoke"><button class="cursor-pointer rounded-md px-4 py-1.5 text-rose-700 ring-1 ring-rose-300 hover:bg-rose-50">Revoke {{.Agent.Name}}</button></form>
+    </div>
+  </div>
+  {{end}}
+</div>
 {{end}}
