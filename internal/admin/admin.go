@@ -9,18 +9,21 @@ import (
 	"context"
 	"net/http"
 
+	"wa-readonly-mcp/internal/events"
 	"wa-readonly-mcp/internal/model"
 	"wa-readonly-mcp/internal/store"
 )
 
-type Pinger interface {
+// Events is what the UI needs from internal/events (*events.Service implements it).
+type Events interface {
 	TestPing(ctx context.Context, agentID int64) error
+	Health(ctx context.Context) (events.Health, error)
 }
 
 type Deps struct {
 	Store   *store.Store
 	WA      model.WA
-	Events  Pinger
+	Events  Events
 	Version string
 }
 

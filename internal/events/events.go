@@ -41,3 +41,14 @@ func (s *Service) Run(ctx context.Context) error {
 // TestPing sends a signed test delivery to one agent's webhook now (admin UI button).
 // STUB.
 func (s *Service) TestPing(ctx context.Context, agentID int64) error { return nil }
+
+// Health is shown on the admin UI's health page.
+type Health struct {
+	Pending  int       `json:"pending"` // batches waiting to be sent or retried
+	Dropped  int       `json:"dropped"` // batches given up on after 24 h of retries
+	LastSent time.Time `json:"last_sent,omitzero"`
+}
+
+// Health reports webhook delivery state.
+// STUB.
+func (s *Service) Health(ctx context.Context) (Health, error) { return Health{}, nil }
