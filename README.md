@@ -25,3 +25,5 @@ docker compose -f compose.yaml -f deploy/compose.replay.yaml down -v
 ```
 
 Images for `linux/amd64` and `linux/arm64` are published to GHCR on every `v*` tag.
+
+Hacking: `make check` runs what CI runs, and `make replay` serves the synthetic fixtures. The admin UI is styled with Tailwind utility classes: after changing a template in `internal/admin/templates`, run `make css` (a pinned, sha256-checked Tailwind CLI; no Node) and commit the regenerated `internal/admin/static/style.css`.
