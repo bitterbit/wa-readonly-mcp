@@ -106,25 +106,36 @@ CREATE TABLE IF NOT EXISTS agents (
 );
 
 -- Webhook delivery state, owned by internal/events.
--- An event is "handled" for an agent once it's in a batch (sent, pending or dropped).
+-- Per agent: a cursor over the outbox, the events waiting to be batched, and the batches.
+CREATE TABLE IF NOT EXISTS webhook_cursors (
+  agent_id INTEGER PRIMARY KEY,
+  seq      INTEGER NOT NULL                -- last outbox seq classified for this agent
+);
+-- Only events that will ping get a row; the rest are skipped by moving the cursor.
+CREATE TABLE IF NOT EXISTS webhook_events (
+  agent_id   INTEGER NOT NULL,
+  seq        INTEGER NOT NULL,
+  message_id INTEGER NOT NULL,
+  chat_jid   TEXT NOT NULL,
+  class      TEXT NOT NULL,                -- "immediate", "batched", "digest"
+  seen_at    INTEGER NOT NULL,             -- unix seconds, when the batcher first saw it
+  batch_id   INTEGER NOT NULL DEFAULT 0,   -- 0 = waiting; -1 = nothing left to show after rendering
+  PRIMARY KEY (agent_id, seq)
+);
+CREATE INDEX IF NOT EXISTS webhook_events_waiting ON webhook_events(agent_id, batch_id);
 CREATE TABLE IF NOT EXISTS webhook_batches (
   id              INTEGER PRIMARY KEY,
   agent_id        INTEGER NOT NULL,
   created_at      INTEGER NOT NULL,
-  kind            TEXT NOT NULL,           -- "immediate", "batched", "digest", "test"
+  kind            TEXT NOT NULL,           -- "immediate", "batched", "digest"
   body            BLOB NOT NULL,           -- the exact JSON posted
   status          TEXT NOT NULL,           -- "pending", "sent", "dropped"
   attempts        INTEGER NOT NULL DEFAULT 0,
   next_attempt_at INTEGER NOT NULL,
+  sent_at         INTEGER NOT NULL DEFAULT 0,
   last_error      TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS webhook_batches_due ON webhook_batches(status, next_attempt_at);
-CREATE TABLE IF NOT EXISTS webhook_batch_events (
-  agent_id INTEGER NOT NULL,
-  seq      INTEGER NOT NULL,
-  batch_id INTEGER NOT NULL,
-  PRIMARY KEY (agent_id, seq)
-);
 
 CREATE TABLE IF NOT EXISTS audit (
   id     INTEGER PRIMARY KEY,

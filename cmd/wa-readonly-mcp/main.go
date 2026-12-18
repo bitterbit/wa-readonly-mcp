@@ -1,7 +1,7 @@
 // Command wa-readonly-mcp is the single binary: WhatsApp ingest, MCP server, webhooks and admin UI.
 //
 //	wa-readonly-mcp serve [-data /data] [-replay fixtures/synthetic.json] [-mcp :8080] [-admin 127.0.0.1:8081]
-//	wa-readonly-mcp token -name claude-code -min-tier known [-data /data] [-replay]
+//	wa-readonly-mcp token -name claude-code -min-tier known [-data /data] [-replay] [-webhook URL -webhook-secret S]
 package main
 
 import (
@@ -72,6 +72,7 @@ func serve(args []string) error {
 	replayPath := fs.String("replay", "", "load this fixture file into a fresh <data>/replay.db instead of connecting to WhatsApp")
 	mcpAddr := fs.String("mcp", ":8080", "MCP listen address")
 	adminAddr := fs.String("admin", "127.0.0.1:8081", "admin UI listen address (keep it local)")
+	pingSpeedup := fs.Int("ping-speedup", 1, "divide every webhook delay by this (smoke tests only)")
 	fs.Parse(args)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -110,6 +111,7 @@ func serve(args []string) error {
 
 	deps := mcp.Deps{Store: st, WA: waSide, Version: version}
 	ev := events.New(deps, nil, nil)
+	ev.Timing = events.DefaultTiming.Faster(*pingSpeedup)
 	servers := []*http.Server{
 		{Addr: *mcpAddr, Handler: mcp.Handler(deps), ReadHeaderTimeout: 10 * time.Second},
 		{Addr: *adminAddr, Handler: admin.Handler(admin.Deps{Store: st, WA: waSide, Events: ev, Version: version}), ReadHeaderTimeout: 10 * time.Second},
@@ -148,9 +150,14 @@ func token(args []string) error {
 	name := fs.String("name", "", "agent name (unique)")
 	minTier := fs.String("min-tier", "known", "lowest tier this agent can see: inner, known, real, unknown or spam")
 	replayMode := fs.Bool("replay", false, "add the agent to replay.db (for a server running with -replay)")
+	webhook := fs.String("webhook", "", "webhook URL for pings (needs -webhook-secret)")
+	webhookSecret := fs.String("webhook-secret", "", "secret that signs webhook deliveries (HMAC-SHA256)")
 	fs.Parse(args)
 	if *name == "" {
 		return errors.New("-name is required")
+	}
+	if (*webhook == "") != (*webhookSecret == "") {
+		return errors.New("-webhook and -webhook-secret go together")
 	}
 	t, err := model.ParseTier(*minTier)
 	if err != nil {
@@ -164,6 +171,12 @@ func token(args []string) error {
 	a, tok, err := st.CreateAgent(context.Background(), *name, t)
 	if err != nil {
 		return err
+	}
+	if *webhook != "" {
+		a.WebhookURL, a.WebhookSecret = *webhook, *webhookSecret
+		if err := st.UpdateAgent(context.Background(), a); err != nil {
+			return err
+		}
 	}
 	fmt.Fprintf(os.Stderr, "agent %q (id %d, min tier %s) created; the token is shown once:\n", a.Name, a.ID, a.MinTier)
 	fmt.Println(tok)

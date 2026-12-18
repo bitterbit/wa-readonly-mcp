@@ -3,6 +3,7 @@
 // content leaks or a `known` agent sees chats below its ceiling.
 //
 //	smoke -url http://127.0.0.1:18080/ -broad <token of an unknown-ceiling agent> -known <token of a known-ceiling agent>
+//	smoke -receive 127.0.0.1:18090 -secret <webhook secret>   (webhook receiver, see webhook.go)
 package main
 
 import (
@@ -85,6 +86,10 @@ func main() {
 	broadTok := flag.String("broad", "", "token of an agent with ceiling unknown")
 	knownTok := flag.String("known", "", "token of an agent with ceiling known")
 	flag.Parse()
+	if *receiveAddr != "" {
+		receive()
+		return
+	}
 
 	broad := connect(*url, *broadTok)
 	defer broad.Close()
