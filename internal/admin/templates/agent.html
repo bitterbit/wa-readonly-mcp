@@ -1,0 +1,36 @@
+{{define "title"}}Agent {{.Agent.Name}}{{end}}
+{{define "content"}}
+<p><a href="/agents">← Agents</a></p>
+<h1>Agent: {{.Agent.Name}}</h1>
+{{with .Flash}}<p class="flash">{{.}}</p>{{end}}
+{{with .Error}}<p class="error">{{.}}</p>{{end}}
+{{if .Revoked}}
+<p class="warn">Revoked {{when .Agent.RevokedAt}}. Its token no longer works.</p>
+{{else}}
+<form method="post" action="/agents/{{.Agent.ID}}" class="stack">
+  <label>Min tier
+    <select name="min_tier">
+      {{$cur := .Agent.MinTier}}
+      {{range .Tiers}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
+  </label>
+  <fieldset>
+    <legend>Excluded chats (never visible to this agent)</legend>
+    {{range .Chats}}
+    <label class="check"><input type="checkbox" name="excluded" value="{{.JID}}"{{if .Excluded}} checked{{end}}> {{.Name}} <code class="muted">{{.JID}}</code></label>
+    {{else}}<p class="muted">No chats yet.</p>{{end}}
+  </fieldset>
+  <label>Webhook URL <input type="url" name="webhook_url" value="{{.Agent.WebhookURL}}" placeholder="https://example.org/hook" size="60"></label>
+  <label>Webhook secret <input type="text" name="webhook_secret" value="{{.Agent.WebhookSecret}}" size="70" class="mono" autocomplete="off"></label>
+  <div class="row">
+    <button>Save</button>
+    <button name="generate_secret" value="1">Save and generate a new secret</button>
+  </div>
+</form>
+<h2>Test</h2>
+<form method="post" action="/agents/{{.Agent.ID}}/ping" class="inline"><button>Send test ping</button></form>
+<h2>Revoke</h2>
+<p>Revoking stops this token at once. It can't be undone; create a new agent instead.</p>
+<form method="post" action="/agents/{{.Agent.ID}}/revoke" class="inline"><button class="danger">Revoke {{.Agent.Name}}</button></form>
+{{end}}
+{{end}}

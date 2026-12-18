@@ -1,0 +1,11 @@
+{{define "title"}}Set a password{{end}}
+{{define "content"}}
+<h1>Set an admin password</h1>
+<p>First run: choose the password for this admin UI. At least {{.Min}} characters. It is stored as a bcrypt hash.</p>
+{{with .Error}}<p class="error">{{.}}</p>{{end}}
+<form method="post" action="/setup" class="stack">
+  <label>Password <input type="password" name="password" minlength="{{.Min}}" required autocomplete="new-password"></label>
+  <label>Again <input type="password" name="confirm" minlength="{{.Min}}" required autocomplete="new-password"></label>
+  <button>Set password</button>
+</form>
+{{end}}

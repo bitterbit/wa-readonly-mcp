@@ -1,0 +1,17 @@
+{{define "title"}}Pair{{end}}
+{{define "head"}}{{if .Status.NeedsQR}}<meta http-equiv="refresh" content="5">{{end}}{{end}}
+{{define "content"}}
+<h1>Pair</h1>
+<table class="kv">
+  <tr><th>Connected</th><td>{{if .Status.Connected}}<span class="ok">yes</span>{{else}}<span class="warn">no</span>{{end}}</td></tr>
+  <tr><th>Needs QR</th><td>{{if .Status.NeedsQR}}yes{{else}}no{{end}}</td></tr>
+  <tr><th>Mode</th><td>{{.Status.Mode}}</td></tr>
+</table>
+{{if .ShowQR}}
+<p>On your phone: WhatsApp → Settings → Linked devices → Link a device, then scan this code. The page refreshes every 5 seconds.</p>
+<img class="qr" src="/pair/qr.png" alt="WhatsApp pairing QR code" width="320" height="320">
+{{else if .Status.NeedsQR}}
+<p>Waiting for a pairing code… The page refreshes every 5 seconds.</p>
+{{end}}
+<p class="muted">To unlink, remove this device from your phone (WhatsApp → Settings → Linked devices). There is no unlink button here.</p>
+{{end}}

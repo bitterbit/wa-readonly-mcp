@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{block "title" .}}Admin{{end}} · wa-readonly-mcp</title>
+<link rel="stylesheet" href="/style.css">
+{{block "head" .}}{{end}}
+</head>
+<body>
+<header>
+  <strong>wa-readonly-mcp</strong>
+  {{if not .Public}}
+  <nav>
+    <a href="/">Health</a>
+    <a href="/pair">Pair</a>
+    <a href="/people">People and groups</a>
+    <a href="/agents">Agents</a>
+    <a href="/audit">Audit</a>
+  </nav>
+  <form method="post" action="/logout" class="inline"><button>Log out</button></form>
+  {{end}}
+</header>
+<main>
+{{template "content" .}}
+</main>
+<footer>version {{.Version}} · local admin, never exposed through the tunnel</footer>
+</body>
+</html>
