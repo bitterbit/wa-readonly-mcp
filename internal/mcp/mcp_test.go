@@ -1,0 +1,222 @@
+package mcp_test
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"wa-readonly-mcp/internal/mcp"
+	"wa-readonly-mcp/internal/model"
+	"wa-readonly-mcp/internal/replay"
+	"wa-readonly-mcp/internal/store"
+)
+
+// Fixture chats (fixtures/synthetic.json) and the tier trust gives them.
+const (
+	friends  = "120363000000000001@g.us"     // inner (owner label)
+	carol    = "15555550103@s.whatsapp.net"  // known (saved contact)
+	building = "120363000000000002@g.us"     // real (owner posted)
+	frank    = "447700900123@s.whatsapp.net" // unknown (never replied, not saved)
+	spamDM   = "447700900666@s.whatsapp.net" // spam (label)
+	vip      = "120363000000000003@g.us"     // unknown (stranger's group)
+)
+
+type harness struct {
+	st  *store.Store
+	srv *httptest.Server
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	ctx := context.Background()
+	st, err := store.OpenMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := replay.LoadFile(ctx, "../../fixtures/synthetic.json", st, st); err != nil {
+		t.Fatal(err)
+	}
+	owner, _ := st.Owner(ctx)
+	srv := httptest.NewServer(mcp.Handler(mcp.Deps{Store: st, WA: replay.WA{Owner: owner, Version: "test"}, Version: "test"}))
+	t.Cleanup(func() { srv.Close(); st.Close() })
+	return &harness{st: st, srv: srv}
+}
+
+type bearer struct{ token string }
+
+func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+b.token)
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// session creates an agent with this ceiling and connects an SDK client as it.
+func (h *harness) session(t *testing.T, name string, min model.Tier) *sdk.ClientSession {
+	t.Helper()
+	_, tok, err := h.st.CreateAgent(context.Background(), name, min)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil)
+	cs, err := c.Connect(context.Background(), &sdk.StreamableClientTransport{
+		Endpoint: h.srv.URL, HTTPClient: &http.Client{Transport: bearer{tok}}, DisableStandaloneSSE: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cs.Close() })
+	return cs
+}
+
+func (h *harness) msgID(t *testing.T, chat, wa string) int64 {
+	m, ok, err := h.st.MessageByWA(context.Background(), chat, wa)
+	if err != nil || !ok {
+		t.Fatalf("fixture message %s: %v", wa, err)
+	}
+	return m.ID
+}
+
+type call struct {
+	tool string
+	args map[string]any
+}
+
+// everyTool calls each tool at least once, aimed at every fixture chat where a tool takes one.
+func (h *harness) everyTool(t *testing.T) []call {
+	chats := []string{friends, carol, building, frank, spamDM, vip}
+	calls := []call{
+		{"get_updates", nil},
+		{"get_updates", map[string]any{"cursor": "0", "limit": 200}},
+		{"list_chats", nil},
+		{"get_status", nil},
+		{"search_contacts", map[string]any{"query": "a"}},
+		{"search_contacts", map[string]any{"query": "Prize"}},
+		{"search_contacts", map[string]any{"query": "SPAMCANARY"}},
+	}
+	for _, q := range []string{"ladder", "bike", "VIP", "SPAMCANARY", "Earn", "Congratulations", "Friday"} {
+		calls = append(calls, call{"search_messages", map[string]any{"query": q}})
+	}
+	for _, c := range chats {
+		calls = append(calls,
+			call{"get_messages", map[string]any{"chat": c}},
+			call{"get_contact", map[string]any{"jid": c}},
+			call{"search_messages", map[string]any{"query": "the", "chat": c}},
+			call{"annotate", map[string]any{"jid": c, "note": "checked by test"}},
+		)
+	}
+	for _, m := range []struct{ chat, wa string }{{friends, "FX004"}, {carol, "FX103"}, {frank, "FX302"}, {spamDM, "FX401"}, {building, "FX204"}, {vip, "FX501"}} {
+		calls = append(calls, call{"get_media", map[string]any{"message_id": h.msgID(t, m.chat, m.wa)}})
+	}
+	calls = append(calls, call{"get_contact", map[string]any{"jid": "15555550104@s.whatsapp.net"}})
+	// Demote last: it changes what later calls would see.
+	for _, c := range chats {
+		calls = append(calls, call{"demote", map[string]any{"jid": c, "tier": "spam", "reason": "test"}})
+	}
+	return calls
+}
+
+// run makes the call and returns everything the agent got back, as text.
+func run(t *testing.T, cs *sdk.ClientSession, c call) (string, bool) {
+	t.Helper()
+	res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: c.tool, Arguments: c.args})
+	if err != nil {
+		return "protocol error: " + err.Error(), true
+	}
+	var b strings.Builder
+	for _, ct := range res.Content {
+		switch ct := ct.(type) {
+		case *sdk.TextContent:
+			b.WriteString(ct.Text)
+		case *sdk.ImageContent:
+			b.Write(ct.Data)
+		case *sdk.AudioContent:
+			b.Write(ct.Data)
+		case *sdk.EmbeddedResource:
+			b.Write(ct.Resource.Blob)
+		default:
+			fmt.Fprintf(&b, "%v", ct)
+		}
+	}
+	return b.String(), res.IsError
+}
+
+// Acceptance 1: an agent with ceiling `known` gets nothing from the real and unknown
+// fixture chats (nor the spam one) through any tool.
+func TestCeilingHolds(t *testing.T) {
+	h := newHarness(t)
+	cs := h.session(t, "known-agent", model.TierKnown)
+	// The visible chats are really there (checked first: everyTool ends with demotes).
+	out, _ := run(t, cs, call{"list_chats", nil})
+	if !strings.Contains(out, friends) || !strings.Contains(out, carol) {
+		t.Errorf("list_chats misses visible chats: %s", out)
+	}
+	hidden := []string{building, frank, spamDM, vip, "447700900666", "447700900123", "Building 12", "Crypto", "ladder", "bike", "SPAMCANARY"}
+	for _, c := range h.everyTool(t) {
+		out, _ := run(t, cs, c)
+		for _, s := range hidden {
+			if strings.Contains(out, s) {
+				t.Errorf("%s %v leaked %q: %s", c.tool, c.args, s, out)
+			}
+		}
+	}
+	// Hidden looks exactly like missing.
+	for _, c := range []call{
+		{"get_messages", map[string]any{"chat": frank}},
+		{"get_messages", map[string]any{"chat": "19999999999@s.whatsapp.net"}},
+	} {
+		if out, isErr := run(t, cs, c); !isErr || !strings.Contains(out, "chat not found") {
+			t.Errorf("%s %v = %q; want chat not found", c.tool, c.args, out)
+		}
+	}
+}
+
+// Acceptance 2: even an agent whose ceiling is `spam` never sees spam content.
+func TestSpamNeverLeaks(t *testing.T) {
+	h := newHarness(t)
+	cs := h.session(t, "spam-agent", model.TierSpam)
+	sawSpam := false
+	for _, c := range h.everyTool(t) {
+		out, _ := run(t, cs, c)
+		if strings.Contains(out, "SPAMCANARY") {
+			t.Errorf("%s %v leaked SPAMCANARY: %s", c.tool, c.args, out)
+		}
+		sawSpam = sawSpam || strings.Contains(out, spamDM)
+	}
+	if !sawSpam {
+		t.Error("the spam chat never showed up, even as metadata; the test isn't exercising it")
+	}
+}
+
+// Acceptance 3: no token, a wrong token or a revoked token gets 401.
+func TestAuth(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a, tok, err := h.st.CreateAgent(ctx, "revoked", model.TierKnown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.st.RevokeAgent(ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+	for name, auth := range map[string]string{"none": "", "wrong": "Bearer wro_nope", "revoked": "Bearer " + tok} {
+		req, _ := http.NewRequest("POST", h.srv.URL, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		if auth != "" {
+			req.Header.Set("Authorization", auth)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("%s token: status %d; want 401", name, resp.StatusCode)
+		}
+	}
+}
