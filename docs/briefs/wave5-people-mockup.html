@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · People &amp; groups</title>
+<!-- Mockup only: Play CDN. The app compiles the same utility classes with the Tailwind standalone CLI into style.css (no scripts at runtime). -->
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+<!-- ============ Screen 1: list, Active tab ============ -->
+<p class="max-w-5xl mx-auto mt-8 mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-slate-400">1 · /people (Active). The first row shows its hover state. Names and numbers are made up.</p>
+<div class="max-w-5xl mx-auto bg-white rounded-xl shadow-sm ring-1 ring-slate-200 overflow-hidden">
+  <header class="flex items-center gap-6 px-5 h-12 border-b border-slate-200 text-sm">
+    <span class="font-semibold">wa-readonly-mcp</span>
+    <nav class="flex gap-4 text-slate-500"><a href="#">Health</a><a href="#">Pair</a><a href="#" class="text-slate-900 font-medium">People</a><a href="#">Agents</a><a href="#">Audit</a></nav>
+  </header>
+
+  <div class="flex items-center justify-between px-5 pt-4">
+    <nav class="flex gap-1 text-sm">
+      <a href="#" class="px-3 py-1.5 rounded-md bg-slate-900 text-white font-medium">Active <span class="ml-1 text-slate-300">60</span></a>
+      <a href="#" class="px-3 py-1.5 rounded-md text-slate-600 hover:bg-slate-100">Inner <span class="ml-1 text-slate-400">1</span></a>
+      <a href="#" class="px-3 py-1.5 rounded-md text-slate-600 hover:bg-slate-100">All <span class="ml-1 text-slate-400">1,000</span></a>
+    </nav>
+    <input type="search" placeholder="Search" class="w-48 rounded-md border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300">
+  </div>
+
+  <form class="group/list mt-3 border-t border-slate-100">
+    <!-- bulk bar: only while something is checked -->
+    <div class="hidden group-has-[:checked]/list:flex items-center gap-2 px-5 h-10 border-b border-slate-100 bg-slate-50 text-xs text-slate-500">
+      <span class="font-medium text-slate-700">2 selected</span>
+      <span class="text-slate-300">·</span>
+      <span>Set to</span>
+      <button type="button" class="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 hover:ring-1 ring-emerald-300">inner</button>
+      <button type="button" class="rounded-full bg-sky-50 px-2 py-0.5 text-sky-700 hover:ring-1 ring-sky-300">known</button>
+      <button type="button" class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 hover:ring-1 ring-slate-300">real</button>
+      <button type="button" class="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700 hover:ring-1 ring-amber-300">unknown</button>
+      <button type="button" class="rounded-full bg-rose-50 px-2 py-0.5 text-rose-700 hover:ring-1 ring-rose-300">spam</button>
+      <span class="text-slate-300">·</span>
+      <button type="button" class="rounded-full px-2 py-0.5 text-slate-500 hover:bg-slate-100">automatic</button>
+    </div>
+
+    <ul class="divide-y divide-slate-100">
+      <!-- hover state shown -->
+      <li class="group flex items-center gap-3 px-5 py-2 bg-slate-50">
+        <input type="checkbox" class="size-4">
+        <div class="w-52 min-w-0"><a href="#d" class="block truncate font-medium">+44 7700 900123</a><p class="text-xs text-slate-400">2h</p></div>
+        <p class="flex-1 truncate text-sm text-slate-500"><a href="#w" class="hover:underline">Not saved, never replied</a> <span class="text-amber-500" title="Foreign number +44 (yours +972) · first seen today">⚠</span></p>
+        <div class="flex items-center gap-1">
+          <button type="button" class="rounded-full px-2 py-0.5 text-xs text-slate-500 hover:bg-emerald-50">inner</button>
+          <button type="button" class="rounded-full px-2 py-0.5 text-xs text-slate-500 hover:bg-sky-50">known</button>
+          <button type="button" class="rounded-full px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-100">real</button>
+          <button type="button" class="rounded-full px-2 py-0.5 text-xs text-slate-500 hover:bg-rose-50">spam</button>
+        </div>
+        <span class="w-20 text-right"><span class="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700" title="unknown: untrusted text with warnings, no pings">unknown</span></span>
+      </li>
+      <li class="group flex items-center gap-3 px-5 py-2 hover:bg-slate-50 focus-within:bg-slate-50">
+        <input type="checkbox" class="size-4 opacity-0 group-hover:opacity-100 checked:opacity-100 focus:opacity-100">
+        <div class="w-52 min-w-0"><a href="#" class="block truncate font-medium">Mom</a><p class="text-xs text-slate-400">3h</p></div>
+        <p class="flex-1 truncate text-sm text-slate-500"><a href="#w" class="hover:underline">You replied, not saved</a></p>
+        <span class="w-20 text-right"><span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">real</span></span>
+      </li>
+      <li class="group flex items-center gap-3 px-5 py-2 hover:bg-slate-50">
+        <input type="checkbox" class="size-4 opacity-0 group-hover:opacity-100 checked:opacity-100">
+        <div class="w-52 min-w-0"><a href="#" class="block truncate font-medium">Casey Sample</a><p class="text-xs text-slate-400">5h</p></div>
+        <p class="flex-1 truncate text-sm text-slate-500">claude-desktop: “colleague, talks daily”</p>
+        <span class="w-20 text-right"><span class="mr-1 text-xs text-slate-400" title="Promoted by claude-desktop yesterday. Automatic: real.">↑</span><span class="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700">known</span></span>
+      </li>
+      <li class="group flex items-center gap-3 px-5 py-2 bg-sky-50/40">
+        <input type="checkbox" class="size-4" checked>
+        <div class="w-52 min-w-0"><a href="#" class="block truncate font-medium">Avery Sample</a><p class="text-xs text-slate-400">6h</p></div>
+        <p class="flex-1 truncate text-sm text-slate-500"><a href="#w" class="hover:underline">Saved in contacts</a></p>
+        <span class="w-20 text-right"><span class="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700">known</span></span>
+      </li>
+      <li class="group flex items-center gap-3 px-5 py-2 bg-sky-50/40">
+        <input type="checkbox" class="size-4" checked>
+        <div class="w-52 min-w-0"><a href="#" class="block truncate font-medium">Riley Plumber (fake)</a><p class="text-xs text-slate-400">1d</p></div>
+        <p class="flex-1 truncate text-sm text-slate-500"><a href="#w" class="hover:underline">Saved in contacts</a></p>
+        <span class="w-20 text-right"><span class="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700">known</span></span>
+      </li>
+      <li class="group flex items-center gap-3 px-5 py-2 hover:bg-slate-50">
+        <input type="checkbox" class="size-4 opacity-0 group-hover:opacity-100 checked:opacity-100">
+        <div class="w-52 min-w-0"><a href="#" class="block truncate font-medium">Building 12 Residents (example)</a><p class="text-xs text-slate-400">212 members · 1d</p></div>
+        <p class="flex-1 truncate text-sm text-slate-500">claude-desktop: “mostly ads”</p>
+        <span class="w-20 text-right"><span class="mr-1 text-xs text-slate-400" title="Demoted by claude-desktop 2 days ago. Automatic: real.">↓</span><span class="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700">spam</span></span>
+      </li>
+      <li class="group flex items-center gap-3 px-5 py-2 hover:bg-slate-50">
+        <input type="checkbox" class="size-4 opacity-0 group-hover:opacity-100 checked:opacity-100">
+        <div class="w-52 min-w-0"><a href="#" class="block truncate font-medium">Taylor Example</a><p class="text-xs text-slate-400">1d</p></div>
+        <p class="flex-1 truncate text-sm text-slate-500">Set by you</p>
+        <span class="w-20 text-right"><span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">inner</span></span>
+      </li>
+      <li class="group flex items-center gap-3 px-5 py-2 hover:bg-slate-50">
+        <input type="checkbox" class="size-4 opacity-0 group-hover:opacity-100 checked:opacity-100">
+        <div class="w-52 min-w-0"><a href="#" class="block truncate font-medium">Family (example)</a><p class="text-xs text-slate-400">9 members · 1d</p></div>
+        <p class="flex-1 truncate text-sm text-slate-500"><a href="#w" class="hover:underline">You created it</a></p>
+        <span class="w-20 text-right"><span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">real</span></span>
+      </li>
+      <li class="group flex items-center gap-3 px-5 py-2 hover:bg-slate-50">
+        <input type="checkbox" class="size-4 opacity-0 group-hover:opacity-100 checked:opacity-100">
+        <div class="w-52 min-w-0"><a href="#" class="block truncate font-medium">Crypto Signals VIP (fake)</a><p class="text-xs text-slate-400">1,900 members · 4d</p></div>
+        <p class="flex-1 truncate text-sm text-slate-500"><a href="#w" class="hover:underline">You never posted</a></p>
+        <span class="w-20 text-right"><span class="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">unknown</span></span>
+      </li>
+    </ul>
+    <div class="flex justify-end px-5 py-3 text-xs text-slate-400 border-t border-slate-100"><a href="#">Next 50 →</a></div>
+  </form>
+</div>
+
+<!-- ============ Screen 2: profile ============ -->
+<p id="d" class="max-w-3xl mx-auto mt-10 mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-slate-400">2 · /people/{jid}, with a different tier picked (reason and Save appear)</p>
+<div class="max-w-3xl mx-auto bg-white rounded-xl shadow-sm ring-1 ring-slate-200">
+  <div class="px-6 pt-5"><a href="#" class="text-sm text-slate-500">← Active</a></div>
+
+  <!-- header -->
+  <div class="flex items-start gap-4 px-6 pt-3 pb-5 border-b border-slate-100">
+    <div class="grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500 font-medium">+44</div>
+    <div class="flex-1 min-w-0">
+      <h1 class="text-xl font-semibold">+44 7700 900123</h1>
+      <p class="text-sm text-slate-500">Not saved, never replied</p>
+      <p class="mt-0.5 text-xs text-amber-600" title="Foreign number +44 (yours +972) · first seen today">⚠ foreign number · short link in first message</p>
+    </div>
+    <div class="text-right">
+      <span class="rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">unknown</span>
+      <p class="mt-1 text-xs text-slate-400">automatic</p>
+    </div>
+  </div>
+
+  <!-- Trust -->
+  <form class="group/trust grid grid-cols-[10rem_1fr] gap-6 px-6 py-5 border-b border-slate-100">
+    <div>
+      <h2 class="text-sm font-medium">Trust</h2>
+      <p class="mt-1 text-xs text-slate-400">What agents may read</p>
+    </div>
+    <div>
+      <fieldset class="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200 text-sm">
+        <label class="flex items-center gap-3 px-3 py-2 cursor-pointer has-[:checked]:bg-slate-50">
+          <input type="radio" name="tier" class="alt size-4 accent-slate-900">
+          <span class="w-20 font-medium text-emerald-700">inner</span><span class="text-slate-500">reads everything, pings now</span>
+        </label>
+        <label class="flex items-center gap-3 px-3 py-2 cursor-pointer has-[:checked]:bg-slate-50">
+          <input type="radio" name="tier" class="alt size-4 accent-slate-900">
+          <span class="w-20 font-medium text-sky-700">known</span><span class="text-slate-500">reads everything, pings later</span>
+        </label>
+        <label class="flex items-center gap-3 px-3 py-2 cursor-pointer has-[:checked]:bg-slate-50">
+          <input type="radio" name="tier" class="alt size-4 accent-slate-900">
+          <span class="w-20 font-medium text-slate-600">real</span><span class="text-slate-500">reads it as untrusted, digest only</span>
+        </label>
+        <label class="flex items-center gap-3 px-3 py-2 cursor-pointer has-[:checked]:bg-slate-50">
+          <input type="radio" name="tier" class="size-4 accent-slate-900">
+          <span class="w-20 font-medium text-amber-700">unknown</span><span class="text-slate-500">untrusted, with warnings</span><span class="ml-auto text-xs text-slate-400">current · automatic</span>
+        </label>
+        <label class="flex items-center gap-3 px-3 py-2 cursor-pointer has-[:checked]:bg-slate-50">
+          <input type="radio" name="tier" class="alt size-4 accent-slate-900" checked>
+          <span class="w-20 font-medium text-rose-700">spam</span><span class="text-slate-500">sees only that a message came</span>
+        </label>
+      </fieldset>
+      <!-- appears only when a tier other than the current one is picked -->
+      <div class="hidden group-has-[.alt:checked]/trust:flex mt-3 items-center gap-2">
+        <input type="text" placeholder="Reason (optional)" class="flex-1 rounded-md border border-slate-200 px-3 py-1.5 text-sm">
+        <button type="button" class="rounded-md bg-slate-900 px-4 py-1.5 text-sm font-medium text-white">Save</button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Details -->
+  <div class="grid grid-cols-[10rem_1fr] gap-6 px-6 py-5">
+    <h2 class="text-sm font-medium">Details</h2>
+    <div class="space-y-3 text-sm">
+      <dl class="grid grid-cols-[9rem_1fr] gap-y-1">
+        <dt class="text-slate-400">WhatsApp name</dt><dd>Crypto Mentor (fake)</dd>
+        <dt class="text-slate-400">First seen</dt><dd>today</dd>
+        <dt class="text-slate-400">Groups in common</dt><dd>0</dd>
+        <dt class="text-slate-400">Agents</dt><dd>visible to claude-desktop</dd>
+      </dl>
+      <details class="group">
+        <summary class="cursor-pointer list-none text-slate-600"><span class="inline-block transition group-open:rotate-90">›</span> Messages · 3</summary>
+        <ul class="mt-2 space-y-1 font-mono text-xs text-slate-600"><li>Hello dear! Certified trading mentor. 500% returns 📈</li><li>Join my VIP group: bit.ly/example-not-real</li><li>Are you there? Limited seats!!</li></ul>
+      </details>
+      <details class="group">
+        <summary class="cursor-pointer list-none text-slate-600"><span class="inline-block transition group-open:rotate-90">›</span> Agent notes · 1</summary>
+        <p class="mt-2 text-slate-600">“Investment pitch with a shortened link.” <span class="text-xs text-slate-400">claude-desktop</span></p>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Screen 2b: after Save ============ -->
+<p class="max-w-3xl mx-auto mt-10 mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-slate-400">2b · after Save: flash with Undo; "automatic" appears once a tier is set by hand</p>
+<div class="max-w-3xl mx-auto bg-white rounded-xl shadow-sm ring-1 ring-slate-200">
+  <div class="flex items-center gap-3 mx-6 mt-5 rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">Saved <span class="text-emerald-300">·</span> <a href="#" class="font-medium underline-offset-2 hover:underline">Undo</a></div>
+  <div class="flex items-start gap-4 px-6 pt-4 pb-5">
+    <div class="grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500 font-medium">+44</div>
+    <div class="flex-1 min-w-0">
+      <h1 class="text-xl font-semibold">+44 7700 900123</h1>
+      <p class="text-sm text-slate-500">Not saved, never replied</p>
+    </div>
+    <div class="text-right">
+      <span class="rounded-full bg-rose-50 px-3 py-1 text-sm font-medium text-rose-700">spam</span>
+      <p class="mt-1 text-xs text-slate-400">set by you · “crypto scam”</p>
+    </div>
+  </div>
+  <div class="grid grid-cols-[10rem_1fr] gap-6 px-6 pb-5">
+    <h2 class="text-sm font-medium">Trust</h2>
+    <div class="rounded-lg ring-1 ring-slate-200 text-sm divide-y divide-slate-100">
+      <p class="px-3 py-2 text-slate-400">… inner, known, real, unknown …</p>
+      <label class="flex items-center gap-3 px-3 py-2 bg-slate-50"><input type="radio" name="t2" class="size-4 accent-slate-900" checked><span class="w-20 font-medium text-rose-700">spam</span><span class="text-slate-500">sees only that a message came</span><span class="ml-auto text-xs text-slate-400">current · set by you</span></label>
+      <label class="flex items-center gap-3 px-3 py-2"><input type="radio" name="t2" class="size-4 accent-slate-900"><span class="w-20 font-medium text-slate-600">automatic</span><span class="text-slate-500">back to the rule: unknown</span></label>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Screen 3: Inner ============ -->
+<p class="max-w-5xl mx-auto mt-10 mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-slate-400">3 · Inner tab</p>
+<div class="max-w-5xl mx-auto bg-white rounded-xl shadow-sm ring-1 ring-slate-200 overflow-hidden">
+  <ul class="divide-y divide-slate-100">
+    <li class="flex items-center gap-3 px-5 py-2"><span class="w-52 font-medium">Taylor Example</span><p class="flex-1 text-sm text-slate-500">Set by you</p><span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">inner</span></li>
+  </ul>
+  <p class="px-5 pt-4 pb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Suggested</p>
+  <ul class="divide-y divide-slate-100">
+    <li class="flex items-center gap-3 px-5 py-2"><span class="w-52 font-medium">Mom</span><p class="flex-1 text-sm text-slate-500">214 sent · 30d</p><button type="button" class="rounded-full ring-1 ring-emerald-300 px-2.5 py-0.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50">+ inner</button></li>
+    <li class="flex items-center gap-3 px-5 py-2"><span class="w-52 font-medium">Family (example)</span><p class="flex-1 text-sm text-slate-500">131 sent · 30d</p><button type="button" class="rounded-full ring-1 ring-emerald-300 px-2.5 py-0.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50">+ inner</button></li>
+  </ul>
+</div>
+
+<!-- ============ Screen 4: All, filtered by a reason ============ -->
+<p id="w" class="max-w-5xl mx-auto mt-10 mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-slate-400">4 · All, after clicking a reason</p>
+<div class="max-w-5xl mx-auto mb-12 bg-white rounded-xl shadow-sm ring-1 ring-slate-200 overflow-hidden">
+  <div class="flex items-center gap-2 px-5 py-3 text-sm">
+    <span class="rounded-full bg-slate-900 px-3 py-1 text-white">Not saved, never replied <span class="text-slate-400">· 200</span> <a href="#" class="ml-1 text-slate-400 hover:text-white">×</a></span>
+  </div>
+  <ul class="divide-y divide-slate-100 border-t border-slate-100">
+    <li class="flex items-center gap-3 px-5 py-2"><span class="w-52 font-medium">+44 7700 900123</span><p class="flex-1 text-sm text-slate-500">Not saved, never replied</p><span class="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">unknown</span></li>
+    <li class="flex items-center gap-3 px-5 py-2"><span class="w-52 font-medium">Sam Example</span><p class="flex-1 text-sm text-slate-500">Not saved, never replied <span class="text-amber-500" title="5 groups in common">⚠</span></p><span class="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">unknown</span></li>
+  </ul>
+</div>
+</body>
+</html>
