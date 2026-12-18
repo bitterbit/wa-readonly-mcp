@@ -78,8 +78,8 @@ func setup(t *testing.T, h http.Handler) *http.Cookie {
 }
 
 var (
-	pages = []string{"/", "/pair", "/pair/qr.png", "/people", "/people?q=a", "/agents", "/agents/1", "/audit"}
-	posts = []string{"/people/tier", "/agents", "/agents/1", "/agents/1/ping", "/agents/1/revoke", "/logout"}
+	pages = []string{"/", "/pair", "/pair/qr.png", "/people", "/people?q=a", "/people/15555550103@s.whatsapp.net", "/agents", "/agents/1", "/audit", "/audit?kind=tiers"}
+	posts = []string{"/people/tier", "/people/undo", "/agents", "/agents/1", "/agents/1/ping", "/agents/1/revoke", "/logout"}
 )
 
 // 1. Without a session, every page redirects to login or setup, and every POST is refused.

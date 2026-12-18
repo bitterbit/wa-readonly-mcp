@@ -7,23 +7,39 @@
 <link rel="stylesheet" href="/style.css">
 {{block "head" .}}{{end}}
 </head>
-<body>
-<header>
-  <strong>wa-readonly-mcp</strong>
-  {{if not .Public}}
-  <nav>
-    <a href="/">Health</a>
-    <a href="/pair">Pair</a>
-    <a href="/people">People and groups</a>
-    <a href="/agents">Agents</a>
-    <a href="/audit">Audit</a>
-  </nav>
-  <form method="post" action="/logout" class="inline"><button>Log out</button></form>
-  {{end}}
+<body class="min-h-screen bg-slate-100 text-slate-800 antialiased">
+<header class="border-b border-slate-200 bg-white">
+  <div class="mx-auto flex h-12 max-w-5xl items-center gap-6 px-5 text-sm">
+    <span class="font-semibold">wa-readonly-mcp</span>
+    {{if not .Public}}
+    <nav class="flex gap-4">
+      <a href="/" class="{{if eq .Nav "health"}}font-medium text-slate-900{{else}}text-slate-500 hover:text-slate-900{{end}}">Health</a>
+      <a href="/pair" class="{{if eq .Nav "pair"}}font-medium text-slate-900{{else}}text-slate-500 hover:text-slate-900{{end}}">Pair</a>
+      <a href="/people" class="{{if eq .Nav "people"}}font-medium text-slate-900{{else}}text-slate-500 hover:text-slate-900{{end}}">People</a>
+      <a href="/agents" class="{{if eq .Nav "agents"}}font-medium text-slate-900{{else}}text-slate-500 hover:text-slate-900{{end}}">Agents</a>
+      <a href="/audit" class="{{if eq .Nav "audit"}}font-medium text-slate-900{{else}}text-slate-500 hover:text-slate-900{{end}}">Audit</a>
+    </nav>
+    <form method="post" action="/logout" class="ml-auto"><button class="cursor-pointer text-slate-500 hover:text-slate-900">Log out</button></form>
+    {{end}}
+  </div>
 </header>
-<main>
+<main class="mx-auto max-w-5xl px-5 py-6">
 {{template "content" .}}
 </main>
-<footer>version {{.Version}} · local admin, never exposed through the tunnel</footer>
+<footer class="mx-auto max-w-5xl px-5 pb-8 text-xs text-slate-400">version {{.Version}} · local admin, never exposed through the tunnel</footer>
 </body>
 </html>
+{{/* Shared pieces. Class names must stay literal here so Tailwind finds them. */}}
+{{define "pillcls"}}{{if eq . "inner"}}bg-emerald-50 text-emerald-700{{else if eq . "known"}}bg-sky-50 text-sky-700{{else if eq . "real"}}bg-slate-100 text-slate-600{{else if eq . "unknown"}}bg-amber-50 text-amber-700{{else}}bg-rose-50 text-rose-700{{end}}{{end}}
+{{define "tiertext"}}{{if eq . "inner"}}text-emerald-700{{else if eq . "known"}}text-sky-700{{else if eq . "real"}}text-slate-600{{else if eq . "unknown"}}text-amber-700{{else}}text-rose-700{{end}}{{end}}
+{{define "pill"}}<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {{template "pillcls" .}}" title="{{.}}: {{meaning .}}">{{.}}</span>{{end}}
+{{define "flash"}}<p class="mb-4 rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">{{.}}</p>{{end}}
+{{define "error"}}<p class="mb-4 rounded-md bg-rose-50 px-3 py-1.5 text-sm text-rose-700">{{.}}</p>{{end}}
+{{define "saved"}}{{/* The flash after an owner tier change (.Batch), its undo (.Undone) or a refused undo. */}}
+{{if .Batch}}<form method="post" action="/people/undo" class="mb-4 flex items-center gap-3 rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">
+  <input type="hidden" name="batch" value="{{.Batch}}"><input type="hidden" name="back" value="{{.Back}}">
+  Saved <span class="text-emerald-300">·</span> <button class="cursor-pointer font-medium underline-offset-2 hover:underline">Undo</button>
+</form>
+{{else if .Undone}}{{template "flash" "Undone."}}
+{{else if .UndoFailed}}{{template "error" "Can't undo: a chat in that change was changed again since. Nothing was undone."}}
+{{end}}{{end}}

@@ -73,7 +73,9 @@ func Handler(d Deps) http.Handler {
 	authed.HandleFunc("GET /pair", s.pairPage)
 	authed.HandleFunc("GET /pair/qr.png", s.pairQR)
 	authed.HandleFunc("GET /people", s.peoplePage)
+	authed.HandleFunc("GET /people/{jid}", s.personPage)
 	authed.HandleFunc("POST /people/tier", s.setTier)
+	authed.HandleFunc("POST /people/undo", s.undoTiers)
 	authed.HandleFunc("GET /agents", s.agentsPage)
 	authed.HandleFunc("POST /agents", s.createAgent)
 	authed.HandleFunc("GET /agents/{id}", s.agentPage)
@@ -114,7 +116,7 @@ func Handler(d Deps) http.Handler {
 // ---- pages and templates ----
 
 func parsePages() map[string]*template.Template {
-	funcs := template.FuncMap{"when": when, "table": table}
+	funcs := template.FuncMap{"when": when, "meaning": meaning}
 	names, err := fs.Glob(files, "templates/*.html")
 	if err != nil {
 		panic(err)
@@ -128,6 +130,23 @@ func parsePages() map[string]*template.Template {
 		pages[base] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", n))
 	}
 	return pages
+}
+
+// navOf is the header link each page highlights.
+var navOf = map[string]string{
+	"health.html": "health", "pair.html": "pair", "agents.html": "agents", "agent.html": "agents", "audit.html": "audit",
+	"people.html": "people", "person.html": "people", "people_confirm.html": "people",
+}
+
+// meaning is what a tier lets agents do, for pill titles and the profile's Trust list.
+func meaning(tier string) string {
+	return map[string]string{
+		"inner":   "reads everything, pings now",
+		"known":   "reads everything, pings later",
+		"real":    "reads it as untrusted, digest only",
+		"unknown": "untrusted, with warnings",
+		"spam":    "sees only that a message came",
+	}[tier]
 }
 
 func when(t time.Time) string {
@@ -144,6 +163,7 @@ func (s *server) render(w http.ResponseWriter, status int, page string, data map
 	}
 	data["Version"] = s.d.Version
 	data["Public"] = page == "setup.html" || page == "login.html"
+	data["Nav"] = navOf[page]
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := s.pages[page].Execute(w, data); err != nil {

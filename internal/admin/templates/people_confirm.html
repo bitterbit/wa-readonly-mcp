@@ -1,0 +1,22 @@
+{{define "title"}}Confirm{{end}}
+{{define "content"}}
+<div class="mx-auto max-w-2xl rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+  <div class="border-b border-slate-100 px-6 py-4">
+    <h1 class="text-xl font-semibold">Raise {{len .Raises}} of {{len .JIDs}} to {{.Tier}}?</h1>
+    <p class="mt-1 text-sm text-slate-500">Agents will read more from these chats. You can undo it afterwards.</p>
+  </div>
+  <ul class="max-h-96 divide-y divide-slate-100 overflow-y-auto text-sm">
+    {{range .Raises}}
+    <li class="flex items-center gap-3 px-6 py-2"><span class="min-w-0 flex-1 truncate font-medium">{{.Name}}</span>{{template "pill" .From}}<span class="text-slate-400">→</span>{{template "pill" .To}}</li>
+    {{end}}
+  </ul>
+  <form method="post" action="/people/tier" class="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4 text-sm">
+    {{range .JIDs}}<input type="hidden" name="jid" value="{{.}}">{{end}}
+    <input type="hidden" name="tier" value="{{.Tier}}">
+    <input type="hidden" name="back" value="{{.Back}}">
+    <input type="hidden" name="confirm" value="1">
+    <a href="{{.Back}}" class="rounded-md px-4 py-1.5 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">Cancel</a>
+    <button class="cursor-pointer rounded-md bg-slate-900 px-4 py-1.5 font-medium text-white hover:bg-slate-700">Set {{len .JIDs}} to {{.Tier}}</button>
+  </form>
+</div>
+{{end}}

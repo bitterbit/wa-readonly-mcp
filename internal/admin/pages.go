@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -15,7 +16,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/bitterbit/wa-readonly-mcp/internal/model"
-	"github.com/bitterbit/wa-readonly-mcp/internal/trust"
+	"github.com/bitterbit/wa-readonly-mcp/internal/store"
 )
 
 // tiers is the ladder, most trusted first, for select boxes.
@@ -144,124 +145,6 @@ func (s *server) pairQR(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/png")
 	w.Write(png)
-}
-
-// ---- people and groups ----
-
-type personRow struct {
-	JID, Name string
-	IsGroup   bool
-	Tier      model.Tier
-	Label     *model.Label // nil: default tier
-	Signals   []string
-	Notes     []model.Note
-}
-
-// peopleTable is what the "rows" template gets: the rows plus what each row's form needs.
-type peopleTable struct {
-	Rows  []personRow
-	Back  string
-	Tiers []model.Tier
-}
-
-func table(rows []personRow, back string, tiers []model.Tier) peopleTable {
-	return peopleTable{rows, back, tiers}
-}
-
-func (s *server) row(r *http.Request, jid, name string) (personRow, error) {
-	ctx := r.Context()
-	p := personRow{JID: jid, Name: name}
-	var err error
-	if p.Name == "" {
-		if p.Name, err = s.d.Store.DisplayName(ctx, jid); err != nil {
-			return p, err
-		}
-	}
-	f, err := s.d.Store.Facts(ctx, jid)
-	if err != nil {
-		return p, err
-	}
-	p.IsGroup = f.IsGroup
-	if p.Label, err = s.d.Store.Label(ctx, jid); err != nil {
-		return p, err
-	}
-	if p.Label != nil {
-		p.Tier = p.Label.Tier
-	} else {
-		p.Tier = trust.DefaultTier(f)
-	}
-	p.Signals = trust.Signals(f)
-	p.Notes, err = s.d.Store.Notes(ctx, jid)
-	return p, err
-}
-
-func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	filter, _ := model.ParseTier(r.URL.Query().Get("tier")) // "" or junk: no filter
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-
-	chats, err := s.d.Store.Chats(ctx, 1000, 0)
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	var rows []personRow
-	for _, c := range chats {
-		p, err := s.row(r, c.JID, c.Name)
-		if err != nil {
-			s.fail(w, err)
-			return
-		}
-		if filter == model.TierUnset || p.Tier == filter {
-			rows = append(rows, p)
-		}
-	}
-	var found []personRow
-	if q != "" {
-		contacts, err := s.d.Store.SearchContacts(ctx, q, 50)
-		if err != nil {
-			s.fail(w, err)
-			return
-		}
-		for _, c := range contacts {
-			p, err := s.row(r, c.JID, "")
-			if err != nil {
-				s.fail(w, err)
-				return
-			}
-			found = append(found, p)
-		}
-	}
-	s.render(w, http.StatusOK, "people.html", map[string]any{
-		"Rows": rows, "Found": found, "Q": q, "Filter": filter, "Tiers": tiers, "Back": r.URL.RequestURI(),
-	})
-}
-
-func (s *server) setTier(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	jid := strings.TrimSpace(r.PostFormValue("jid"))
-	if jid == "" {
-		http.Error(w, "missing jid", http.StatusBadRequest)
-		return
-	}
-	var err error
-	if t := r.PostFormValue("tier"); t == "default" {
-		err = s.d.Store.ClearLabel(ctx, jid, "owner")
-	} else {
-		tier, perr := model.ParseTier(t)
-		if perr != nil {
-			http.Error(w, perr.Error(), http.StatusBadRequest)
-			return
-		}
-		err = s.d.Store.SetLabel(ctx, model.Label{
-			JID: jid, Tier: tier, Source: "owner", SetBy: "owner", Reason: strings.TrimSpace(r.PostFormValue("reason")),
-		})
-	}
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	http.Redirect(w, r, localPath(r.PostFormValue("back"), "/people"), http.StatusSeeOther)
 }
 
 // localPath keeps redirects on this site: only "/path?query" is accepted.
@@ -451,15 +334,30 @@ const auditPageSize = 50
 type auditRow struct {
 	model.AuditEntry
 	DetailText string
+	Tier       *tierLine // label and label.clear rows, as one readable line
+}
+
+// tierLine reads "claude-desktop promoted Casey real → known: “reason”". From is "" when the
+// row has no prev (agent writes); To is "" for a reset to automatic.
+type tierLine struct {
+	Actor, Verb, Name, JID, From, To, Reason string
 }
 
 func (s *server) auditPage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
 	if before < 0 {
 		http.Error(w, "bad cursor", http.StatusBadRequest)
 		return
 	}
-	entries, err := s.d.Store.AuditLog(r.Context(), before, auditPageSize)
+	kind := r.URL.Query().Get("kind")
+	var actions []string
+	if kind == "tiers" {
+		actions = []string{"label", "label.clear"}
+	} else {
+		kind = ""
+	}
+	entries, err := s.d.Store.AuditLog(ctx, before, auditPageSize, actions...)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -467,10 +365,52 @@ func (s *server) auditPage(w http.ResponseWriter, r *http.Request) {
 	rows := make([]auditRow, len(entries))
 	for i, e := range entries {
 		rows[i] = auditRow{AuditEntry: e, DetailText: string(e.Detail)}
+		if e.Action == "label" || e.Action == "label.clear" {
+			if rows[i].Tier, err = s.tierLine(ctx, e); err != nil {
+				s.fail(w, err)
+				return
+			}
+		}
 	}
-	var next int64
+	data := map[string]any{"Rows": rows, "Kind": kind, "First": before == 0}
 	if len(entries) == auditPageSize {
-		next = entries[len(entries)-1].ID
+		v := url.Values{"before": {strconv.FormatInt(entries[len(entries)-1].ID, 10)}}
+		if kind != "" {
+			v.Set("kind", kind)
+		}
+		data["NextURL"] = "/audit?" + v.Encode()
 	}
-	s.render(w, http.StatusOK, "audit.html", map[string]any{"Rows": rows, "Next": next, "First": before == 0})
+	s.render(w, http.StatusOK, "audit.html", data)
+}
+
+func (s *server) tierLine(ctx context.Context, e model.AuditEntry) (*tierLine, error) {
+	a, err := store.ParseTierAudit(e.Detail)
+	if err != nil {
+		return nil, nil // an unreadable detail shows as raw JSON
+	}
+	l := &tierLine{Actor: e.Actor, JID: e.Target, Verb: "set"}
+	if e.Actor == "owner" {
+		l.Actor = "you"
+	}
+	if l.Name, err = s.name(ctx, e.Target); err != nil {
+		return nil, err
+	}
+	if a.Prev != nil {
+		l.From = a.Prev.Tier.String()
+	}
+	if e.Action == "label.clear" {
+		l.Verb = "reset"
+		return l, nil
+	}
+	if a.Label == nil {
+		return nil, nil
+	}
+	l.To, l.Reason = a.Label.Tier.String(), a.Label.Reason
+	if a.Label.Source == "agent" && a.Prev != nil && a.Prev.Tier != a.Label.Tier {
+		l.Verb = map[bool]string{true: "promoted", false: "demoted"}[a.Label.Tier > a.Prev.Tier]
+	}
+	if l.From == l.To {
+		l.From = ""
+	}
+	return l, nil
 }

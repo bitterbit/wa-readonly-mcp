@@ -13,4 +13,6 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make check
+      - name: admin CSS is up to date
+        run: make css && git diff --exit-code
       - run: make smoke

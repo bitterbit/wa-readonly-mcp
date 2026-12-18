@@ -1,6 +1,6 @@
 BIN := bin/wa-readonly-mcp
 
-.PHONY: build check test smoke replay spike docker
+.PHONY: build check test smoke replay spike docker css
 
 build:
 	go build -o $(BIN) ./cmd/wa-readonly-mcp
@@ -30,3 +30,9 @@ spike:
 # Local image for this machine's architecture (compose.yaml's default image).
 docker:
 	docker build --build-arg VERSION=$$(git describe --tags --always --dirty 2>/dev/null || echo dev) -t wa-readonly-mcp:local .
+
+# Admin CSS: the pinned Tailwind standalone CLI (fetched into ./bin, sha256-checked) compiles the
+# utility classes used in internal/admin/templates. The output is committed; CI checks it's current.
+css:
+	./scripts/tailwind.sh
+	bin/tailwindcss -i internal/admin/tailwind.css -o internal/admin/static/style.css --minify
