@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
 )
 
 // Lookup is what trust needs from storage. *store.Store implements it.

@@ -22,13 +22,13 @@ import (
 	"syscall"
 	"time"
 
-	"wa-readonly-mcp/internal/admin"
-	"wa-readonly-mcp/internal/events"
-	"wa-readonly-mcp/internal/mcp"
-	"wa-readonly-mcp/internal/model"
-	"wa-readonly-mcp/internal/replay"
-	"wa-readonly-mcp/internal/store"
-	"wa-readonly-mcp/internal/wa"
+	"github.com/bitterbit/wa-readonly-mcp/internal/admin"
+	"github.com/bitterbit/wa-readonly-mcp/internal/events"
+	"github.com/bitterbit/wa-readonly-mcp/internal/mcp"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/replay"
+	"github.com/bitterbit/wa-readonly-mcp/internal/store"
+	"github.com/bitterbit/wa-readonly-mcp/internal/wa"
 )
 
 var version = "dev"

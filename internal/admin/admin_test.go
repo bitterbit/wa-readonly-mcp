@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"wa-readonly-mcp/internal/events"
-	"wa-readonly-mcp/internal/model"
-	"wa-readonly-mcp/internal/store"
+	"github.com/bitterbit/wa-readonly-mcp/internal/events"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/store"
 )
 
 type fakeWA struct{}

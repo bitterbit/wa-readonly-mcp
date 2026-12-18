@@ -11,7 +11,7 @@ import (
 	"errors"
 	"time"
 
-	"wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
 )
 
 // TokenPrefix marks tokens issued by this server, so they're easy to spot in configs and leaks.

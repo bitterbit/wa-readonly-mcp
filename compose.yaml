@@ -3,7 +3,7 @@ name: wa-readonly-mcp
 
 services:
   wa-readonly-mcp:
-    # `make docker` builds wa-readonly-mcp:local; or set WAMCP_IMAGE=ghcr.io/<owner>/<repo>:<tag>.
+    # `make docker` builds wa-readonly-mcp:local; or set WAMCP_IMAGE=ghcr.io/bitterbit/wa-readonly-mcp:<tag>.
     image: ${WAMCP_IMAGE:-wa-readonly-mcp:local}
     restart: unless-stopped
     ports:

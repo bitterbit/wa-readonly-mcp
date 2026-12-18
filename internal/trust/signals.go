@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
 )
 
 func signals(f model.Facts, now time.Time) []string {

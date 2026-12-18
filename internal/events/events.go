@@ -52,9 +52,9 @@ import (
 	"strings"
 	"time"
 
-	"wa-readonly-mcp/internal/mcp"
-	"wa-readonly-mcp/internal/model"
-	"wa-readonly-mcp/internal/trust"
+	"github.com/bitterbit/wa-readonly-mcp/internal/mcp"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/trust"
 )
 
 // Ping classes, most urgent first. A delivery's type is its most urgent class.
@@ -492,7 +492,7 @@ func (s *Service) post(ctx context.Context, a model.Agent, body []byte) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "wa-readonly-mcp/"+s.deps.Version)
+	req.Header.Set("User-Agent", "github.com/bitterbit/wa-readonly-mcp/"+s.deps.Version)
 	req.Header.Set("X-Timestamp", ts)
 	req.Header.Set("X-Signature", "sha256="+Sign(a.WebhookSecret, ts, body))
 	resp, err := s.client.Do(req)

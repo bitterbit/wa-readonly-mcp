@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
 )
 
 func TestDefaultTier(t *testing.T) {

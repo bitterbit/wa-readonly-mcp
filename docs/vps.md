@@ -15,9 +15,9 @@ sudo usermod -aG docker $USER   # then log in again
 
 ```sh
 mkdir -p ~/wa-readonly-mcp && cd ~/wa-readonly-mcp
-curl -fsSLO https://raw.githubusercontent.com/<owner>/wa-readonly-mcp/main/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/bitterbit/wa-readonly-mcp/main/compose.yaml
 cat > .env <<'END'
-WAMCP_IMAGE=ghcr.io/<owner>/wa-readonly-mcp:latest
+WAMCP_IMAGE=ghcr.io/bitterbit/wa-readonly-mcp:latest
 WAMCP_MCP_BIND=127.0.0.1
 END
 docker compose up -d

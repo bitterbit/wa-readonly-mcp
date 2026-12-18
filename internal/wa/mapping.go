@@ -7,7 +7,7 @@ import (
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 
-	"wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
 )
 
 // op is what a WhatsApp message turns into on the sink.

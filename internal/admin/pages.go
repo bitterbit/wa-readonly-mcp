@@ -14,8 +14,8 @@ import (
 	"github.com/skip2/go-qrcode"
 	"golang.org/x/crypto/bcrypt"
 
-	"wa-readonly-mcp/internal/model"
-	"wa-readonly-mcp/internal/trust"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/trust"
 )
 
 // tiers is the ladder, most trusted first, for select boxes.

@@ -1,4 +1,4 @@
-module wa-readonly-mcp
+module github.com/bitterbit/wa-readonly-mcp
 
 go 1.26.0
 

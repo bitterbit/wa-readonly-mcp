@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"wa-readonly-mcp/internal/model"
-	"wa-readonly-mcp/internal/replay"
-	"wa-readonly-mcp/internal/store"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/replay"
+	"github.com/bitterbit/wa-readonly-mcp/internal/store"
 )
 
 // The wave 0 gate: fixtures load through model.Sink into SQLite, and edits, deletes,

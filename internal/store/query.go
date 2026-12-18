@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
 )
 
 // ---- chats and contacts ----

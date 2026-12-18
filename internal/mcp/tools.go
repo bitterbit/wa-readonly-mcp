@@ -11,9 +11,9 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"wa-readonly-mcp/internal/model"
-	"wa-readonly-mcp/internal/store"
-	"wa-readonly-mcp/internal/trust"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/store"
+	"github.com/bitterbit/wa-readonly-mcp/internal/trust"
 )
 
 const (

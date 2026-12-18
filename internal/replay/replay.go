@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
 )
 
 // Fixture file format. Times are durations relative to load time ("-3h", "-90s").

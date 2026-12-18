@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
 )
 
 var _ model.Sink = (*Store)(nil)

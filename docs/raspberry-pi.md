@@ -37,8 +37,8 @@ sudo systemctl restart systemd-journald
 
 ```sh
 mkdir -p ~/wa-readonly-mcp && cd ~/wa-readonly-mcp
-curl -fsSLO https://raw.githubusercontent.com/<owner>/wa-readonly-mcp/main/compose.yaml
-echo 'WAMCP_IMAGE=ghcr.io/<owner>/wa-readonly-mcp:latest' > .env
+curl -fsSLO https://raw.githubusercontent.com/bitterbit/wa-readonly-mcp/main/compose.yaml
+echo 'WAMCP_IMAGE=ghcr.io/bitterbit/wa-readonly-mcp:latest' > .env
 docker compose up -d
 docker compose ps   # wait for "(healthy)"
 ```

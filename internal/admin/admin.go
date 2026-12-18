@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"wa-readonly-mcp/internal/events"
-	"wa-readonly-mcp/internal/model"
-	"wa-readonly-mcp/internal/store"
+	"github.com/bitterbit/wa-readonly-mcp/internal/events"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/store"
 )
 
 // Events is what the UI needs from internal/events (*events.Service implements it).

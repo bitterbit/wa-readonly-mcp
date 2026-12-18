@@ -3,8 +3,8 @@ package mcp
 import (
 	"context"
 
-	"wa-readonly-mcp/internal/model"
-	"wa-readonly-mcp/internal/trust"
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/trust"
 )
 
 // view is one agent's view for one tool call (or one Updates call): it resolves tiers,
