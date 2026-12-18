@@ -26,6 +26,7 @@ type PeopleQuery struct {
 	Why    string     // only rows with this Why key ("" = any)
 	Tier   model.Tier // only rows at this effective tier (TierUnset = any)
 	Page   int        // 0-based, PeoplePageSize rows each
+	Every  bool       // every matching row in Rows, unpaged (bulk "all N matching")
 	Now    time.Time  // zero: time.Now()
 }
 
@@ -113,6 +114,10 @@ func (s *Store) PeopleList(ctx context.Context, q PeopleQuery) (People, error) {
 		if out.Suggest, err = s.rankSuggestions(ctx, suggest, since); err != nil {
 			return out, err
 		}
+	}
+	if q.Every {
+		out.Rows = rows
+		return out, nil
 	}
 	lo := max(q.Page, 0) * PeoplePageSize
 	if lo < len(rows) {

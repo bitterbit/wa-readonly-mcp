@@ -55,6 +55,7 @@ type listRow struct {
 	Others            []string // the tiers the hover buttons offer
 	Arrow, ArrowTitle string   // an agent's change: ↑ or ↓, with who and when
 	Sent              int
+	Checked           bool // "Select all" ticked every row on the page
 }
 
 func makeRow(p store.Person, counts map[string]int) listRow {
@@ -83,16 +84,14 @@ func makeRow(p store.Person, counts map[string]int) listRow {
 	return r
 }
 
-func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	qv := r.URL.Query()
-	tab, why, q := qv.Get("tab"), strings.TrimSpace(qv.Get("why")), strings.TrimSpace(qv.Get("q"))
+// listFilter reads the list's tab, why, search and tier filter from a query or a form.
+func listFilter(v url.Values) (tab, why, q string, tier model.Tier) {
+	tab, why, q = v.Get("tab"), strings.TrimSpace(v.Get("why")), strings.TrimSpace(v.Get("q"))
 	if _, ok := whyTexts[why]; !ok {
 		why = ""
 	}
-	var tier model.Tier // the tier filter; unset: any
-	if t, err := model.ParseTier(qv.Get("tier")); err == nil {
-		tier = t
+	if t, err := model.ParseTier(v.Get("tier")); err == nil {
+		tier = t // unset: any
 	}
 	switch {
 	case tab == "active" || tab == "inner" || tab == "all":
@@ -101,6 +100,14 @@ func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 	default:
 		tab = "active"
 	}
+	return tab, why, q, tier
+}
+
+func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	qv := r.URL.Query()
+	tab, why, q, tier := listFilter(qv)
+	selAll := qv.Get("sel") == "all"
 	page, _ := strconv.Atoi(qv.Get("page"))
 	page = max(page, 1)
 	list, err := s.d.Store.PeopleList(ctx, store.PeopleQuery{Tab: tab, Search: q, Why: why, Tier: tier, Page: page - 1})
@@ -120,6 +127,7 @@ func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 	rows, suggest := make([]listRow, len(list.Rows)), make([]listRow, len(list.Suggest))
 	for i, p := range list.Rows {
 		rows[i] = makeRow(p, counts)
+		rows[i].Checked = selAll
 	}
 	for i, p := range list.Suggest {
 		suggest[i] = makeRow(p, counts)
@@ -145,7 +153,19 @@ func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 		"Rows": rows, "Suggest": suggest, "Tiers": tierNames, "TierFilter": tierName, "TierChips": chips,
 		"Active": num(list.Active), "Inner": num(list.Inner), "All": num(list.All),
 		"ClearWhyURL": peopleURL("all", "", q, tierName, 1), "ClearQURL": peopleURL("all", why, "", tierName, 1),
+		"SelAll": selAll, "TotalNum": num(list.Total), "MoreThanPage": list.Total > len(rows),
+		"FilterTab": tab, "FilterWhy": why, "FilterQ": q,
 	})
+	// "Select all" is this page's URL with sel=all; "Clear selection" is it without.
+	sel := *r.URL
+	sv := withoutFlash(sel.Query())
+	if selAll {
+		sv.Del("sel")
+	} else {
+		sv.Set("sel", "all")
+	}
+	sel.RawQuery = sv.Encode()
+	data["SelURL"] = sel.RequestURI()
 	if page > 1 {
 		data["PrevURL"] = peopleURL(tab, why, q, tierName, page-1)
 	}
@@ -257,6 +277,19 @@ func (s *server) setTier(w http.ResponseWriter, r *http.Request) {
 		if j = strings.TrimSpace(j); j != "" && !seen[j] {
 			seen[j] = true
 			clean = append(clean, j)
+		}
+	}
+	if f.Get("every") == "1" && f.Get("one") == "" { // "all N matching": the list's filter, every page
+		// The bulk buttons post "tier", so the list's own tier filter comes as "tier_filter".
+		tab, why, q, tier := listFilter(url.Values{"tab": f["tab"], "why": f["why"], "q": f["q"], "tier": f["tier_filter"]})
+		list, err := s.d.Store.PeopleList(ctx, store.PeopleQuery{Tab: tab, Search: q, Why: why, Tier: tier, Every: true})
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		clean = clean[:0]
+		for _, p := range list.Rows {
+			clean = append(clean, p.JID())
 		}
 	}
 	if len(clean) == 0 {

@@ -252,3 +252,40 @@ func TestTierFilterAndNoOps(t *testing.T) {
 		t.Fatalf("automatic no-op: %q", loc)
 	}
 }
+
+func TestSelectAllAndLegend(t *testing.T) {
+	h, st := newHandler(t)
+	seed(t, st)
+	c := setup(t, h)
+
+	// Select all ticks every row on the page and turns into "Clear selection".
+	body := do(h, "GET", "/people?tab=all&sel=all", nil, nil, c).Body.String()
+	if strings.Count(body, `name="jid" value=`) != 3 || strings.Count(body, ` checked aria-label="Select`) != 3 || !strings.Contains(body, "Clear selection") {
+		t.Fatalf("select all: rows not all ticked")
+	}
+	if body := do(h, "GET", "/people?tab=all", nil, nil, c).Body.String(); strings.Contains(body, ` checked aria-label="Select`) || !strings.Contains(body, "Select all") {
+		t.Fatal("without sel=all nothing should be ticked")
+	}
+	// The legend spells out every tier where tiers are picked.
+	for _, s := range []string{"reads everything, pings now", "reads it as untrusted, digest only", "sees only that a message came"} {
+		if !strings.Contains(body, s) {
+			t.Errorf("legend: missing %q", s)
+		}
+	}
+
+	// "All N matching" applies to the list's filter on every page, not the posted rows:
+	// tab all + tier unknown is the stranger and the group, never the saved (known) contact.
+	f := url.Values{"every": {"1"}, "tab": {"all"}, "tier_filter": {"unknown"}, "why": {""}, "q": {""}, "tier": {"spam"}, "jid": {pStranger}}
+	w := do(h, "POST", "/people/tier", f, sameOrigin, c)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("every: %d %s", w.Code, w.Body)
+	}
+	if got := tierOf(t, st, pStranger) + " " + tierOf(t, st, pGroup) + " " + tierOf(t, st, pSaved); got != "spam spam auto" {
+		t.Fatalf("every: tiers %s, want spam spam auto", got)
+	}
+	// A row's own button still means that one row only.
+	f = url.Values{"every": {"1"}, "tab": {"all"}, "tier": {"real"}, "one": {"known " + pGroup}}
+	if w := do(h, "POST", "/people/tier", f, sameOrigin, c); w.Code != http.StatusSeeOther || tierOf(t, st, pGroup) != "known" || tierOf(t, st, pStranger) != "spam" {
+		t.Fatalf("row button with every: %d, group %s stranger %s", w.Code, tierOf(t, st, pGroup), tierOf(t, st, pStranger))
+	}
+}

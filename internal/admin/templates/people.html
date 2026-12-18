@@ -1,11 +1,11 @@
 {{define "title"}}People and groups{{end}}
 {{define "row"}}
 <li class="group flex items-center gap-3 px-5 py-2 hover:bg-slate-50 focus-within:bg-slate-50 has-[:checked]:bg-sky-50/40">
-  <input type="checkbox" name="jid" value="{{.JID}}" aria-label="Select {{.Name}}" class="size-4 accent-slate-900 opacity-0 group-hover:opacity-100 checked:opacity-100 focus:opacity-100 checked:[counter-increment:picked]">
+  <input type="checkbox" name="jid" value="{{.JID}}"{{if .Checked}} checked{{end}} aria-label="Select {{.Name}}" class="size-4 accent-slate-900 opacity-0 group-hover:opacity-100 checked:opacity-100 focus:opacity-100 checked:[counter-increment:picked]">
   <div class="w-52 min-w-0"><a href="/people/{{.JID}}" class="block truncate font-medium hover:underline">{{.Name}}</a><p class="truncate text-xs text-slate-400">{{.Meta}}</p></div>
   <p class="min-w-0 flex-1 truncate text-sm text-slate-500"><a href="/people?tab=all&amp;why={{.WhyKey}}" class="hover:underline">{{.Why}}</a>{{with .Warn}} <span class="text-amber-500" title="{{.}}">⚠</span>{{end}}</p>
   <div class="hidden items-center gap-1 group-focus-within:flex group-hover:flex">
-    {{$jid := .JID}}{{range .Others}}<button name="one" value="{{.}} {{$jid}}" class="cursor-pointer rounded-full px-2 py-0.5 text-xs text-slate-500 {{if eq . "inner"}}hover:bg-emerald-50 hover:text-emerald-700{{else if eq . "known"}}hover:bg-sky-50 hover:text-sky-700{{else if eq . "real"}}hover:bg-slate-100 hover:text-slate-700{{else if eq . "unknown"}}hover:bg-amber-50 hover:text-amber-700{{else}}hover:bg-rose-50 hover:text-rose-700{{end}}">{{.}}</button>{{end}}
+    {{$jid := .JID}}{{range .Others}}<button name="one" value="{{.}} {{$jid}}" title="{{meaning .}}" class="cursor-pointer rounded-full px-2 py-0.5 text-xs text-slate-500 {{if eq . "inner"}}hover:bg-emerald-50 hover:text-emerald-700{{else if eq . "known"}}hover:bg-sky-50 hover:text-sky-700{{else if eq . "real"}}hover:bg-slate-100 hover:text-slate-700{{else if eq . "unknown"}}hover:bg-amber-50 hover:text-amber-700{{else}}hover:bg-rose-50 hover:text-rose-700{{end}}">{{.}}</button>{{end}}
   </div>
   <span class="w-24 shrink-0 text-right">{{with .Arrow}}<span class="mr-1 text-xs text-slate-400" title="{{$.ArrowTitle}}">{{.}}</span>{{end}}{{template "pill" .Tier}}</span>
 </li>
@@ -25,7 +25,8 @@
     </form>
   </div>
   <div class="flex flex-wrap items-center gap-1 px-5 pt-3 text-xs" aria-label="Filter by tier">
-    {{range .TierChips}}<a href="{{.URL}}" class="rounded-full px-2.5 py-0.5 {{if .On}}bg-slate-900 text-white{{else if .Empty}}text-slate-300 hover:bg-slate-50{{else}}text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100{{end}}"{{if .On}} aria-current="true" title="Show every tier"{{end}}>{{.Name}} <span class="{{if .On}}text-slate-400{{else}}text-slate-400{{end}}">{{.Count}}</span>{{if .On}} <span class="ml-0.5 text-slate-400">×</span>{{end}}</a>{{end}}
+    {{range .TierChips}}<a href="{{.URL}}" class="rounded-full px-2.5 py-0.5 {{if .On}}bg-slate-900 text-white{{else if .Empty}}text-slate-300 hover:bg-slate-50{{else}}text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100{{end}}"{{if .On}} aria-current="true" title="Show every tier"{{else}} title="{{meaning .Name}}"{{end}}>{{.Name}} <span class="{{if .On}}text-slate-400{{else}}text-slate-400{{end}}">{{.Count}}</span>{{if .On}} <span class="ml-0.5 text-slate-400">×</span>{{end}}</a>{{end}}
+    {{if .Rows}}<a href="{{.SelURL}}" class="ml-auto rounded-md px-2 py-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900">{{if .SelAll}}Clear selection{{else}}Select all{{end}}</a>{{end}}
   </div>
   {{if or .Why .Q}}
   <div class="flex items-center gap-2 px-5 pt-3 text-sm">
@@ -43,17 +44,23 @@
     </ul>
     {{/* The bulk bar comes after the rows in the page so its CSS counter sees every checked box; order-first shows it on top. */}}
     <div class="order-first hidden h-10 items-center gap-2 border-b border-slate-100 bg-slate-50 px-5 text-xs text-slate-500 group-has-[:checked]/list:flex">
-      <span class="font-medium text-slate-700 after:content-[counter(picked)_'_selected']"></span>
+      <span class="font-medium text-slate-700 after:content-[counter(picked)_'_selected'] group-has-[[name=every]:checked]/list:hidden"></span>
+      <span class="hidden font-medium text-slate-700 group-has-[[name=every]:checked]/list:inline">All {{.TotalNum}} selected</span>
+      {{if and .SelAll .MoreThanPage}}<label class="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-slate-600 hover:bg-slate-100"><input type="checkbox" name="every" value="1" class="size-3.5 accent-slate-900"> all {{.TotalNum}} matching, not just this page</label>
+      <input type="hidden" name="tab" value="{{.FilterTab}}"><input type="hidden" name="why" value="{{.FilterWhy}}"><input type="hidden" name="q" value="{{.FilterQ}}"><input type="hidden" name="tier_filter" value="{{.TierFilter}}">{{end}}
       <span class="text-slate-300">·</span>
       <span>Set to</span>
-      {{if ne $.TierFilter "inner"}}<button name="tier" value="inner" class="cursor-pointer rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 ring-emerald-300 hover:ring-1">inner</button>{{end}}
-      {{if ne $.TierFilter "known"}}<button name="tier" value="known" class="cursor-pointer rounded-full bg-sky-50 px-2 py-0.5 text-sky-700 ring-sky-300 hover:ring-1">known</button>{{end}}
-      {{if ne $.TierFilter "real"}}<button name="tier" value="real" class="cursor-pointer rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 ring-slate-300 hover:ring-1">real</button>{{end}}
-      {{if ne $.TierFilter "unknown"}}<button name="tier" value="unknown" class="cursor-pointer rounded-full bg-amber-50 px-2 py-0.5 text-amber-700 ring-amber-300 hover:ring-1">unknown</button>{{end}}
-      {{if ne $.TierFilter "spam"}}<button name="tier" value="spam" class="cursor-pointer rounded-full bg-rose-50 px-2 py-0.5 text-rose-700 ring-rose-300 hover:ring-1">spam</button>{{end}}
+      {{if ne $.TierFilter "inner"}}<button name="tier" value="inner" title="{{meaning "inner"}}" class="cursor-pointer rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 ring-emerald-300 hover:ring-1">inner</button>{{end}}
+      {{if ne $.TierFilter "known"}}<button name="tier" value="known" title="{{meaning "known"}}" class="cursor-pointer rounded-full bg-sky-50 px-2 py-0.5 text-sky-700 ring-sky-300 hover:ring-1">known</button>{{end}}
+      {{if ne $.TierFilter "real"}}<button name="tier" value="real" title="{{meaning "real"}}" class="cursor-pointer rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 ring-slate-300 hover:ring-1">real</button>{{end}}
+      {{if ne $.TierFilter "unknown"}}<button name="tier" value="unknown" title="{{meaning "unknown"}}" class="cursor-pointer rounded-full bg-amber-50 px-2 py-0.5 text-amber-700 ring-amber-300 hover:ring-1">unknown</button>{{end}}
+      {{if ne $.TierFilter "spam"}}<button name="tier" value="spam" title="{{meaning "spam"}}" class="cursor-pointer rounded-full bg-rose-50 px-2 py-0.5 text-rose-700 ring-rose-300 hover:ring-1">spam</button>{{end}}
       <span class="text-slate-300">·</span>
-      <button name="tier" value="automatic" class="cursor-pointer rounded-full px-2 py-0.5 text-slate-500 hover:bg-slate-100">automatic</button>
+      <button name="tier" value="automatic" title="back to the rule that set it" class="cursor-pointer rounded-full px-2 py-0.5 text-slate-500 hover:bg-slate-100">automatic</button>
     </div>
+    <dl class="order-first hidden grid-cols-5 gap-3 border-b border-slate-100 bg-slate-50 px-5 pb-2 text-xs group-has-[:checked]/list:grid" aria-label="What each tier lets agents do">
+      {{range .Tiers}}<div><dt>{{template "pill" .}}</dt><dd class="mt-1 text-slate-500">{{meaning .}}</dd></div>{{end}}
+    </dl>
     {{if eq .Tab "inner"}}
     <p class="border-t border-slate-100 px-5 pt-4 pb-1 text-xs font-semibold tracking-wider text-slate-400 uppercase">Suggested</p>
     <ul class="divide-y divide-slate-100">
