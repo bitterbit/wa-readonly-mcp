@@ -22,7 +22,7 @@ import (
 
 // Fixture chats (fixtures/synthetic.json) and the tier trust gives them.
 const (
-	friends  = "120363000000000001@g.us"     // inner (owner label)
+	friends  = "120363000000000001@g.us"     // priority (owner label)
 	carol    = "15555550103@s.whatsapp.net"  // known DM
 	building = "120363000000000002@g.us"     // real group
 	spamDM   = "447700900666@s.whatsapp.net" // spam (label)
@@ -139,7 +139,7 @@ func TestBatcherTiming(t *testing.T) {
 			t.Errorf("%s: want one %s delivery between %v and %v, got %+v", name, typ, from, to, got)
 		}
 	}
-	expect("inner", id(friends, "FX006"), immediate, 30*time.Second, 60*time.Second)
+	expect("priority", id(friends, "FX006"), immediate, 30*time.Second, 60*time.Second)
 	expect("known DM", id(carol, "FX101"), batched, 5*time.Minute, 5*time.Minute+10*time.Second)
 	expect("real group, no mention", id(building, "FX201"), digest, time.Hour, time.Hour+10*time.Second)
 	expect("real group, mention", id(building, "FX205"), batched, 5*time.Minute, 5*time.Minute+10*time.Second)

@@ -141,11 +141,11 @@ var navOf = map[string]string{
 // meaning is what a tier lets agents do, for pill titles and the profile's Trust list.
 func meaning(tier string) string {
 	return map[string]string{
-		"inner":   "reads everything, pings now",
-		"known":   "reads everything, pings later",
-		"real":    "reads it as untrusted, digest only",
-		"unknown": "untrusted, with warnings",
-		"spam":    "sees only that a message came",
+		"priority": "reads everything, pings now",
+		"known":    "reads everything, pings later",
+		"real":     "reads it as untrusted, digest only",
+		"unknown":  "untrusted, with warnings",
+		"spam":     "sees only that a message came",
 	}[tier]
 }
 

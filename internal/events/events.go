@@ -276,7 +276,7 @@ func (s *Service) classify(ctx context.Context, r trust.Resolver, a model.Agent,
 	isGroup := chat.IsGroup || strings.HasSuffix(m.ChatJID, "@g.us")
 	var class string
 	switch {
-	case chatTier == model.TierInner:
+	case chatTier == model.TierPriority:
 		class = immediate
 	case chatTier == model.TierKnown && !isGroup, m.MentionsMe:
 		class = batched

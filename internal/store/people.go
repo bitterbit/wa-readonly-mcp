@@ -16,16 +16,18 @@ import (
 
 const (
 	PeoplePageSize = 50
-	ActiveWindow   = 30 * 24 * time.Hour // the Active tab and Inner suggestions
+	ActiveWindow   = 30 * 24 * time.Hour // the Active tab and priority suggestions
 )
 
 // PeopleQuery selects rows for the admin People page.
 type PeopleQuery struct {
-	Tab    string    // "active" (default), "inner" or "all"
-	Search string    // case-insensitive substring of a name, or digits of the number
-	Why    string    // only rows with this Why key ("" = any)
-	Page   int       // 0-based, PeoplePageSize rows each
-	Now    time.Time // zero: time.Now()
+	Tab    string     // "active" (default) or "all"
+	Search string     // case-insensitive substring of a name, or digits of the number
+	Why    string     // only rows with this Why key ("" = any)
+	Tier   model.Tier // only rows at this effective tier (TierUnset = any)
+	Page   int        // 0-based, PeoplePageSize rows each
+	Every  bool       // every matching row in Rows, unpaged (bulk "all N matching")
+	Now    time.Time  // zero: time.Now()
 }
 
 // Person is one chat (a DM or a group) as the People page shows it.
@@ -39,20 +41,21 @@ type Person struct {
 	Auto         model.Tier // trust.DefaultTier(Facts)
 	Tier         model.Tier // effective: the label's tier, else Auto
 	Why          string     // trust.Reason key, or trust.ReasonOwner / ReasonAgent when labelled
-	Sent         int        // Inner suggestions only: the owner's messages in the ActiveWindow
+	Sent         int        // priority suggestions only: the owner's messages in the ActiveWindow
 }
 
 func (p Person) JID() string { return p.Facts.JID }
 
 // People is one page of the People list plus what the tabs need.
 type People struct {
-	Rows               []Person // this page
-	Total              int      // rows matching the tab, search and why filter, before paging
-	Active, Inner, All int      // tab counts (search and why don't change them)
-	Suggest            []Person // Inner tab only: up to MaxSuggest known or real chats, most messages sent first
+	Rows        []Person           // this page
+	Total       int                // rows matching the tab, search, why and tier filters, before paging
+	TierCounts  map[model.Tier]int // rows per effective tier, matching the tab, search and why (not the tier filter)
+	Active, All int                // tab counts (search and why don't change them)
+	Suggest     []Person           // with the priority filter: up to MaxSuggest known or real chats, most messages sent first
 }
 
-// MaxSuggest caps the Inner tab's suggestions.
+// MaxSuggest caps the priority suggestions.
 const MaxSuggest = 10
 
 // PeopleList runs one statement over every chat. Tiers, tab counts, filters and the page
@@ -72,6 +75,7 @@ func (s *Store) PeopleList(ctx context.Context, q PeopleQuery) (People, error) {
 	}
 	since := q.Now.Add(-ActiveWindow)
 	match := searcher(q.Search)
+	out.TierCounts = map[model.Tier]int{}
 	var rows, suggest []Person
 	for _, p := range all {
 		active := !p.LastActivity.Before(since) && !p.LastActivity.IsZero()
@@ -79,24 +83,17 @@ func (s *Store) PeopleList(ctx context.Context, q PeopleQuery) (People, error) {
 		if active {
 			out.Active++
 		}
-		if p.Tier == model.TierInner {
-			out.Inner++
-		}
-		if q.Tab == "inner" && active && p.Facts.Replied && (p.Tier == model.TierKnown || p.Tier == model.TierReal) {
+		if q.Tier == model.TierPriority && active && p.Facts.Replied && (p.Tier == model.TierKnown || p.Tier == model.TierReal) {
 			suggest = append(suggest, p)
 		}
-		switch q.Tab {
-		case "all":
-		case "inner":
-			if p.Tier != model.TierInner {
-				continue
-			}
-		default:
-			if !active {
-				continue
-			}
+		if q.Tab != "all" && !active {
+			continue
 		}
 		if (match != nil && !match(p)) || (q.Why != "" && p.Why != q.Why) {
+			continue
+		}
+		out.TierCounts[p.Tier]++
+		if q.Tier != model.TierUnset && p.Tier != q.Tier {
 			continue
 		}
 		rows = append(rows, p)
@@ -106,6 +103,10 @@ func (s *Store) PeopleList(ctx context.Context, q PeopleQuery) (People, error) {
 		if out.Suggest, err = s.rankSuggestions(ctx, suggest, since); err != nil {
 			return out, err
 		}
+	}
+	if q.Every {
+		out.Rows = rows
+		return out, nil
 	}
 	lo := max(q.Page, 0) * PeoplePageSize
 	if lo < len(rows) {
@@ -173,7 +174,7 @@ func (s *Store) people(ctx context.Context, ownerPhone string) ([]Person, error)
 	return out, rows.Err()
 }
 
-// rankSuggestions orders Inner candidates by the owner's messages since, keeping MaxSuggest.
+// rankSuggestions orders priority candidates by the owner's messages since, keeping MaxSuggest.
 func (s *Store) rankSuggestions(ctx context.Context, cand []Person, since time.Time) ([]Person, error) {
 	jids := make([]string, len(cand))
 	for i, p := range cand {

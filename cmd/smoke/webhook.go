@@ -16,14 +16,14 @@ import (
 
 // The webhook half of smoke: with -receive, smoke is a webhook receiver instead of an MCP client.
 // It verifies every delivery's signature, fails on SPAMCANARY, and exits 0 once an immediate
-// ping for the inner fixture chat arrives.
+// ping for the priority fixture chat arrives.
 var (
 	receiveAddr = flag.String("receive", "", "run as a webhook receiver on this address")
 	secret      = flag.String("secret", "", "webhook secret (with -receive)")
 	timeout     = flag.Duration("timeout", time.Minute, "how long to wait for the ping (with -receive)")
 )
 
-const friends = "120363000000000001@g.us" // the inner fixture chat
+const friends = "120363000000000001@g.us" // the priority fixture chat
 
 // verify is the receiver-side check from the internal/events package doc, written out independently.
 func verify(timestamp, signature string, body []byte) bool {
@@ -74,7 +74,7 @@ func receive() {
 	select {
 	case err = <-done:
 	case <-time.After(*timeout):
-		err = fmt.Errorf("no immediate ping for the inner chat within %v", *timeout)
+		err = fmt.Errorf("no immediate ping for the priority chat within %v", *timeout)
 	}
 	srv.Close()
 	if err != nil {

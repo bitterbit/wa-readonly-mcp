@@ -20,7 +20,7 @@ import (
 )
 
 // tiers is the ladder, most trusted first, for select boxes.
-var tiers = []model.Tier{model.TierInner, model.TierKnown, model.TierReal, model.TierUnknown, model.TierSpam}
+var tiers = []model.Tier{model.TierPriority, model.TierKnown, model.TierReal, model.TierUnknown, model.TierSpam}
 
 // ---- setup and login ----
 

@@ -17,7 +17,7 @@ const (
 	replied  = "15555550102@s.whatsapp.net"  // not saved, owner replied, active: real
 	stranger = "447700900123@s.whatsapp.net" // not saved, never replied, active: unknown
 	oldDM    = "15555550104@s.whatsapp.net"  // saved, last active 60 days ago
-	myGroup  = "120363000000000001@g.us"     // created by owner, inner label
+	myGroup  = "120363000000000001@g.us"     // created by owner, priority label
 	otherGrp = "120363000000000002@g.us"     // never posted: unknown
 )
 
@@ -60,7 +60,7 @@ func testStore(t *testing.T) (*Store, time.Time) {
 	msg(stranger, stranger, false, 2*time.Hour)
 	msg(oldDM, oldDM, false, 60*24*time.Hour)
 	msg(oldDM, owner, true, 60*24*time.Hour)
-	must(st.SetLabel(ctx, model.Label{JID: myGroup, Tier: model.TierInner, Source: "owner", SetBy: "owner", Reason: "close friends"}))
+	must(st.SetLabel(ctx, model.Label{JID: myGroup, Tier: model.TierPriority, Source: "owner", SetBy: "owner", Reason: "close friends"}))
 	return st, now
 }
 
@@ -86,8 +86,8 @@ func TestPeopleList(t *testing.T) {
 	}
 
 	act := list(PeopleQuery{})
-	if act.All != 6 || act.Active != 5 || act.Inner != 1 {
-		t.Fatalf("tab counts: all %d active %d inner %d, want 6 5 1", act.All, act.Active, act.Inner)
+	if act.All != 6 || act.Active != 5 || act.TierCounts[model.TierPriority] != 1 {
+		t.Fatalf("counts: all %d active %d priority %d, want 6 5 1", act.All, act.Active, act.TierCounts[model.TierPriority])
 	}
 	want := []string{stranger, myGroup, replied, saved, otherGrp} // newest first
 	if got := jids(act.Rows); fmt.Sprint(got) != fmt.Sprint(want) {
@@ -99,14 +99,14 @@ func TestPeopleList(t *testing.T) {
 	}
 	for jid, want := range map[string]model.Tier{
 		saved: model.TierKnown, replied: model.TierReal, stranger: model.TierUnknown, oldDM: model.TierKnown,
-		myGroup: model.TierInner, otherGrp: model.TierUnknown,
+		myGroup: model.TierPriority, otherGrp: model.TierUnknown,
 	} {
 		if tiers[jid] != want {
 			t.Errorf("%s: tier %v, want %v", jid, tiers[jid], want)
 		}
 	}
-	if got := jids(list(PeopleQuery{Tab: "inner"}).Rows); fmt.Sprint(got) != fmt.Sprint([]string{myGroup}) {
-		t.Errorf("inner rows = %v", got)
+	if got := jids(list(PeopleQuery{Tab: "all", Tier: model.TierPriority}).Rows); fmt.Sprint(got) != fmt.Sprint([]string{myGroup}) {
+		t.Errorf("priority rows = %v", got)
 	}
 
 	// Search: names case-insensitively, and the number typed with spaces.
@@ -193,14 +193,14 @@ func TestPeopleListWhy(t *testing.T) {
 	}
 }
 
-func TestInnerSuggestions(t *testing.T) {
+func TestPrioritySuggestions(t *testing.T) {
 	st, now := testStore(t)
 	ctx := context.Background()
 	// saved (known) gets one message from the owner; replied (real) has two. oldDM is inactive.
 	if err := st.AddMessage(ctx, model.Message{ChatJID: saved, WAID: "S1", SenderJID: owner, FromMe: true, Time: now.Add(-time.Hour), Kind: model.KindText}); err != nil {
 		t.Fatal(err)
 	}
-	p, err := st.PeopleList(ctx, PeopleQuery{Tab: "inner", Now: now})
+	p, err := st.PeopleList(ctx, PeopleQuery{Tier: model.TierPriority, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestInnerSuggestions(t *testing.T) {
 		t.Fatalf("suggestions = %v, want %v", got, want)
 	}
 	if p, _ := st.PeopleList(ctx, PeopleQuery{Tab: "active", Now: now}); p.Suggest != nil {
-		t.Errorf("suggestions outside the Inner tab: %v", p.Suggest)
+		t.Errorf("suggestions without the priority filter: %v", p.Suggest)
 	}
 }
 
@@ -239,15 +239,15 @@ func TestApplyTiersAndUndo(t *testing.T) {
 		return &model.Label{Tier: t, Source: "owner", SetBy: "owner", Reason: "checked"}
 	}
 	batch, err := st.ApplyTiers(ctx, []TierChange{
-		{JID: saved, Label: byOwner(model.TierInner)},  // automatic known -> inner
-		{JID: stranger, Label: nil},                    // agent spam -> automatic
-		{JID: myGroup, Label: byOwner(model.TierReal)}, // owner inner -> real
-		{JID: saved, Label: byOwner(model.TierSpam)},   // repeated: ignored
+		{JID: saved, Label: byOwner(model.TierPriority)}, // automatic known -> priority
+		{JID: stranger, Label: nil},                      // agent spam -> automatic
+		{JID: myGroup, Label: byOwner(model.TierReal)},   // owner priority -> real
+		{JID: saved, Label: byOwner(model.TierSpam)},     // repeated: ignored
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "inner/owner auto real/owner" {
+	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "priority/owner auto real/owner" {
 		t.Fatalf("after apply: %s", got)
 	}
 
@@ -268,7 +268,7 @@ func TestApplyTiersAndUndo(t *testing.T) {
 		}
 		prev[e.Target] = e.Action + " from " + p
 	}
-	want := map[string]string{saved: "label from known", stranger: "label.clear from spam/test-agent", myGroup: "label from inner/owner"}
+	want := map[string]string{saved: "label from known", stranger: "label.clear from spam/test-agent", myGroup: "label from priority/owner"}
 	if fmt.Sprint(prev) != fmt.Sprint(want) {
 		t.Fatalf("prev = %v, want %v", prev, want)
 	}
@@ -278,7 +278,7 @@ func TestApplyTiersAndUndo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "auto spam/test-agent inner/owner" {
+	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "auto spam/test-agent priority/owner" {
 		t.Fatalf("after undo: %s", got)
 	}
 	if l, _ := st.Label(ctx, stranger); l.Reason != agentLabel.Reason || l.Source != "agent" {
@@ -291,7 +291,7 @@ func TestApplyTiersAndUndo(t *testing.T) {
 	if _, err := st.UndoBatch(ctx, undo); err != nil {
 		t.Fatalf("undo the undo: %v", err)
 	}
-	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "inner/owner auto real/owner" {
+	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "priority/owner auto real/owner" {
 		t.Fatalf("after redo: %s", got)
 	}
 
@@ -311,5 +311,62 @@ func TestApplyTiersAndUndo(t *testing.T) {
 	}
 	if _, err := st.UndoBatch(ctx, "nope"); !errors.Is(err, ErrNoBatch) {
 		t.Errorf("unknown batch: %v", err)
+	}
+}
+
+func TestPeopleListTierFilter(t *testing.T) {
+	st, now := testStore(t)
+	ctx := context.Background()
+	all, err := st.PeopleList(ctx, PeopleQuery{Tab: "all", Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[model.Tier]int{model.TierPriority: 1, model.TierKnown: 2, model.TierReal: 1, model.TierUnknown: 2}
+	if fmt.Sprint(all.TierCounts) != fmt.Sprint(want) {
+		t.Fatalf("tier counts = %v, want %v", all.TierCounts, want)
+	}
+	known, err := st.PeopleList(ctx, PeopleQuery{Tab: "all", Tier: model.TierKnown, Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := jids(known.Rows); fmt.Sprint(got) != fmt.Sprint([]string{saved, oldDM}) || known.Total != 2 {
+		t.Fatalf("known rows = %v (total %d)", got, known.Total)
+	}
+	// The counts ignore the tier filter itself (so the other chips still show theirs), but follow the tab.
+	if fmt.Sprint(known.TierCounts) != fmt.Sprint(want) {
+		t.Errorf("filtered tier counts = %v, want %v", known.TierCounts, want)
+	}
+	act, err := st.PeopleList(ctx, PeopleQuery{Tier: model.TierKnown, Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := jids(act.Rows); fmt.Sprint(got) != fmt.Sprint([]string{saved}) || act.TierCounts[model.TierKnown] != 1 {
+		t.Errorf("active known rows = %v, counts %v", got, act.TierCounts)
+	}
+}
+
+func TestInnerRenamedToPriority(t *testing.T) {
+	st, err := OpenMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	// Rows written before the rename.
+	if _, err := st.db.Exec(`INSERT INTO labels(jid, tier, source, set_by, reason, set_at) VALUES('120363000000000009@g.us', 'inner', 'owner', 'owner', '', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.Exec(`UPDATE agents SET min_tier = 'inner'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := applySchema(st.db); err != nil { // what the next start runs
+		t.Fatal(err)
+	}
+	var n int
+	if err := st.db.QueryRow(`SELECT (SELECT count(*) FROM labels WHERE tier = 'inner') + (SELECT count(*) FROM agents WHERE min_tier = 'inner')`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("inner rows left after migration: %d (%v)", n, err)
+	}
+	l, err := st.Label(context.Background(), "120363000000000009@g.us")
+	if err != nil || l == nil || l.Tier != model.TierPriority {
+		t.Fatalf("label after migration = %+v, %v", l, err)
 	}
 }

@@ -30,16 +30,18 @@
 </body>
 </html>
 {{/* Shared pieces. Class names must stay literal here so Tailwind finds them. */}}
-{{define "pillcls"}}{{if eq . "inner"}}bg-emerald-50 text-emerald-700{{else if eq . "known"}}bg-sky-50 text-sky-700{{else if eq . "real"}}bg-slate-100 text-slate-600{{else if eq . "unknown"}}bg-amber-50 text-amber-700{{else}}bg-rose-50 text-rose-700{{end}}{{end}}
-{{define "tiertext"}}{{if eq . "inner"}}text-emerald-700{{else if eq . "known"}}text-sky-700{{else if eq . "real"}}text-slate-600{{else if eq . "unknown"}}text-amber-700{{else}}text-rose-700{{end}}{{end}}
+{{define "pillcls"}}{{if eq . "priority"}}bg-emerald-50 text-emerald-700{{else if eq . "known"}}bg-sky-50 text-sky-700{{else if eq . "real"}}bg-slate-100 text-slate-600{{else if eq . "unknown"}}bg-amber-50 text-amber-700{{else}}bg-rose-50 text-rose-700{{end}}{{end}}
+{{define "tiertext"}}{{if eq . "priority"}}text-emerald-700{{else if eq . "known"}}text-sky-700{{else if eq . "real"}}text-slate-600{{else if eq . "unknown"}}text-amber-700{{else}}text-rose-700{{end}}{{end}}
+{{define "tierdot"}}{{if eq . "priority"}}bg-emerald-500{{else if eq . "known"}}bg-sky-500{{else if eq . "real"}}bg-slate-400{{else if eq . "unknown"}}bg-amber-500{{else}}bg-rose-500{{end}}{{end}}
 {{define "pill"}}<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {{template "pillcls" .}}" title="{{.}}: {{meaning .}}">{{.}}</span>{{end}}
 {{define "flash"}}<p class="mb-4 rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">{{.}}</p>{{end}}
 {{define "error"}}<p class="mb-4 rounded-md bg-rose-50 px-3 py-1.5 text-sm text-rose-700">{{.}}</p>{{end}}
 {{define "saved"}}{{/* The flash after an owner tier change (.Batch), its undo (.Undone) or a refused undo. */}}
 {{if .Batch}}<form method="post" action="/people/undo" class="mb-4 flex items-center gap-3 rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">
   <input type="hidden" name="batch" value="{{.Batch}}"><input type="hidden" name="back" value="{{.Back}}">
-  Saved <span class="text-emerald-300">·</span> <button class="cursor-pointer font-medium underline-offset-2 hover:underline">Undo</button>
+  Saved{{with .Same}} <span class="text-emerald-300">·</span> <span class="text-emerald-700">{{.}} already {{with $.SameTo}}{{.}}{{else}}there{{end}}, skipped</span>{{end}} <span class="text-emerald-300">·</span> <button class="cursor-pointer font-medium underline-offset-2 hover:underline">Undo</button>
 </form>
+{{else if .Same}}<p class="mb-4 rounded-md bg-white px-3 py-1.5 text-sm text-slate-600 ring-1 ring-slate-200">Nothing changed: {{if eq .Same 1}}it was{{else}}all {{.Same}} were{{end}} already {{with .SameTo}}{{.}}{{else}}there{{end}}.</p>
 {{else if .Undone}}{{template "flash" "Undone."}}
 {{else if .UndoFailed}}{{template "error" "Can't undo: a chat in that change was changed again since. Nothing was undone."}}
 {{end}}{{end}}

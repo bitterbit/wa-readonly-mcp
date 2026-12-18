@@ -115,8 +115,8 @@ func TestBulkRaiseConfirms(t *testing.T) {
 	}
 
 	// A row's own button wins over checked boxes, and a single raise applies at once.
-	w = do(h, "POST", "/people/tier", url.Values{"jid": {pSaved, pStranger}, "tier": {"spam"}, "one": {"inner " + pGroup}}, sameOrigin, c)
-	if w.Code != http.StatusSeeOther || tierOf(t, st, pGroup) != "inner" || tierOf(t, st, pSaved) != "spam" {
+	w = do(h, "POST", "/people/tier", url.Values{"jid": {pSaved, pStranger}, "tier": {"spam"}, "one": {"priority " + pGroup}}, sameOrigin, c)
+	if w.Code != http.StatusSeeOther || tierOf(t, st, pGroup) != "priority" || tierOf(t, st, pSaved) != "spam" {
 		t.Fatalf("row button: %d, group %s", w.Code, tierOf(t, st, pGroup))
 	}
 }
@@ -202,5 +202,90 @@ func TestAuditTierFilter(t *testing.T) {
 	}
 	if all := do(h, "GET", "/audit", nil, nil, c).Body.String(); !strings.Contains(all, "list_chats") || !strings.Contains(strip(all), "you set Erin") {
 		t.Error("unfiltered audit: missing the MCP call or the readable tier row")
+	}
+}
+
+func TestTierFilterAndNoOps(t *testing.T) {
+	h, st := newHandler(t)
+	seed(t, st)
+	c := setup(t, h)
+
+	// The filter lists one tier, and the bulk bar drops the button that would be a no-op.
+	w := do(h, "GET", "/people?tab=all&tier=unknown", nil, nil, c)
+	body := w.Body.String()
+	if !strings.Contains(body, "Erin &lt;b&gt;") || strings.Contains(body, "Alice Example") {
+		t.Fatalf("tier filter: wrong rows")
+	}
+	if strings.Contains(body, `<button name="tier" value="unknown"`) || !strings.Contains(body, `<button name="tier" value="known"`) {
+		t.Error("bulk bar: the filtered tier's button should be hidden, the others shown")
+	}
+	if !strings.Contains(body, `href="/people?tab=all"`) {
+		t.Error("the chosen chip should link back to every tier")
+	}
+
+	// known + unknown -> unknown: only the known one changes; the flash says one was skipped.
+	w = do(h, "POST", "/people/tier", url.Values{"jid": {pSaved, pStranger}, "tier": {"unknown"}, "back": {"/people?tab=all"}}, sameOrigin, c)
+	loc := w.Header().Get("Location")
+	if w.Code != http.StatusSeeOther || !strings.Contains(loc, "batch=") || !strings.Contains(loc, "same=1") {
+		t.Fatalf("partial no-op: %d -> %q", w.Code, loc)
+	}
+	if tierOf(t, st, pSaved)+" "+tierOf(t, st, pStranger) != "unknown auto" {
+		t.Fatalf("partial no-op: tiers %s %s, want unknown auto", tierOf(t, st, pSaved), tierOf(t, st, pStranger))
+	}
+	if body := do(h, "GET", loc, nil, nil, c).Body.String(); !strings.Contains(body, "1 already unknown, skipped") {
+		t.Error("flash: missing the skipped count")
+	}
+
+	// Everything already there: no batch, nothing written, and a plain note.
+	w = do(h, "POST", "/people/tier", url.Values{"jid": {pSaved, pStranger}, "tier": {"unknown"}, "back": {"/people?tab=all"}}, sameOrigin, c)
+	loc = w.Header().Get("Location")
+	if w.Code != http.StatusSeeOther || strings.Contains(loc, "batch=") || !strings.Contains(loc, "same=2") {
+		t.Fatalf("all no-op: %d -> %q", w.Code, loc)
+	}
+	if body := do(h, "GET", loc, nil, nil, c).Body.String(); !strings.Contains(body, "Nothing changed: all 2 were already unknown.") {
+		t.Error("flash: missing the nothing-changed note")
+	}
+
+	// Automatic on a chat with no label is a no-op too.
+	w = do(h, "POST", "/people/tier", url.Values{"jid": {pStranger}, "tier": {"automatic"}}, sameOrigin, c)
+	if loc := w.Header().Get("Location"); strings.Contains(loc, "batch=") || !strings.Contains(loc, "same=1") {
+		t.Fatalf("automatic no-op: %q", loc)
+	}
+}
+
+func TestSelectAllAndLegend(t *testing.T) {
+	h, st := newHandler(t)
+	seed(t, st)
+	c := setup(t, h)
+
+	// Select all ticks every row on the page; the bulk bar's Clear reloads it with none ticked.
+	body := do(h, "GET", "/people?tab=all&sel=all", nil, nil, c).Body.String()
+	if strings.Count(body, `name="jid" value=`) != 3 || strings.Count(body, ` checked aria-label="Select`) != 3 || !strings.Contains(body, `<a href="/people?tab=all" class="ml-auto text-slate-500 hover:text-slate-900">Clear</a>`) {
+		t.Fatalf("select all: rows not all ticked")
+	}
+	if body := do(h, "GET", "/people?tab=all", nil, nil, c).Body.String(); strings.Contains(body, ` checked aria-label="Select`) || !strings.Contains(body, "Select all") {
+		t.Fatal("without sel=all nothing should be ticked")
+	}
+	// The legend spells out every tier where tiers are picked.
+	for _, s := range []string{"reads everything, pings now", "reads it as untrusted, digest only", "sees only that a message came"} {
+		if !strings.Contains(body, s) {
+			t.Errorf("legend: missing %q", s)
+		}
+	}
+
+	// "All N matching" applies to the list's filter on every page, not the posted rows:
+	// tab all + tier unknown is the stranger and the group, never the saved (known) contact.
+	f := url.Values{"every": {"1"}, "tab": {"all"}, "tier_filter": {"unknown"}, "why": {""}, "q": {""}, "tier": {"spam"}, "jid": {pStranger}}
+	w := do(h, "POST", "/people/tier", f, sameOrigin, c)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("every: %d %s", w.Code, w.Body)
+	}
+	if got := tierOf(t, st, pStranger) + " " + tierOf(t, st, pGroup) + " " + tierOf(t, st, pSaved); got != "spam spam auto" {
+		t.Fatalf("every: tiers %s, want spam spam auto", got)
+	}
+	// A row's own button still means that one row only.
+	f = url.Values{"every": {"1"}, "tab": {"all"}, "tier": {"real"}, "one": {"known " + pGroup}}
+	if w := do(h, "POST", "/people/tier", f, sameOrigin, c); w.Code != http.StatusSeeOther || tierOf(t, st, pGroup) != "known" || tierOf(t, st, pStranger) != "spam" {
+		t.Fatalf("row button with every: %d, group %s stranger %s", w.Code, tierOf(t, st, pGroup), tierOf(t, st, pStranger))
 	}
 }

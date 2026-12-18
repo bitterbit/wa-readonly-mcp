@@ -22,7 +22,7 @@ type Lookup interface {
 	Facts(ctx context.Context, jid string) (model.Facts, error)
 }
 
-// DefaultTier applies the PLAN.md defaults. Never returns TierInner (only the owner sets that).
+// DefaultTier applies the PLAN.md defaults. Never returns TierPriority (only the owner sets that).
 // Muted and archived don't change the tier; they only lower pings (internal/events).
 func DefaultTier(f model.Facts) model.Tier {
 	if f.IsGroup {
@@ -105,16 +105,16 @@ var ErrDemote = errors.New("demote can only lower a tier; to raise one, use prom
 
 // CanDemote checks an agent's demote request: target must be a real tier strictly below current.
 func CanDemote(current, target model.Tier) error {
-	if target < model.TierSpam || target > model.TierInner || target >= current {
+	if target < model.TierSpam || target > model.TierPriority || target >= current {
 		return ErrDemote
 	}
 	return nil
 }
 
-// MaxPromote is the highest tier an agent may raise anything to. Only the owner sets inner.
+// MaxPromote is the highest tier an agent may raise anything to. Only the owner sets priority.
 const MaxPromote = model.TierKnown
 
-var ErrPromote = errors.New("an agent can only raise a tier to real or known, and only above the current one; inner is set by the owner in the admin UI")
+var ErrPromote = errors.New("an agent can only raise a tier to real or known, and only above the current one; priority is set by the owner in the admin UI")
 
 // CanPromote checks an agent's promote request: target must be strictly above current and at most MaxPromote.
 // The caller also checks that the agent is allowed to promote and that the owner didn't set the current tier.
@@ -146,7 +146,7 @@ type RenderInput struct {
 }
 
 // Render produces what the agent sees for one message, per PLAN.md "Trust tiers":
-// inner/known full; real/unknown wrapped in the nonce envelope with links defanged;
+// priority/known full; real/unknown wrapped in the nonce envelope with links defanged;
 // unknown media withheld unless the agent's MinTier allows unknown; spam metadata + verdict only.
 // Any other tier (e.g. unset) is treated as spam. Deleted messages never carry text or media.
 func Render(in RenderInput) model.RenderedMessage {
@@ -156,7 +156,7 @@ func Render(in RenderInput) model.RenderedMessage {
 		Deleted: !m.DeletedAt.IsZero(),
 	}
 	switch in.Tier {
-	case model.TierInner, model.TierKnown, model.TierReal, model.TierUnknown:
+	case model.TierPriority, model.TierKnown, model.TierReal, model.TierUnknown:
 	default:
 		out.Verdict = cleanLine(in.Verdict, 80)
 		return out

@@ -29,7 +29,7 @@ Companion to [PLAN.md](PLAN.md). Implementers are coding agents (Claude Code), e
 **Wave 0: spike + skeleton (lead and Gal, serial, ~1–2 days)**
 1. The PLAN.md phase 0 spike: link a device (Gal scans the QR), log event shapes, the OTP test (Gal), contact names, history depth.
 2. Write `model`, `store`, `replay`, the interfaces each package implements, `cmd/` wiring with stubs, and the forbidden-symbol CI check.
-3. Write ~20 synthetic fixture messages: one inner group, one known DM, a real building group, an unknown first-contact with a link, a spam sender with a prompt-injection text, an edit, a delete, a voice note, an image.
+3. Write ~20 synthetic fixture messages: one priority group, one known DM, a real building group, an unknown first-contact with a link, a spam sender with a prompt-injection text, an edit, a delete, a voice note, an image.
 - Gate: `go build` and `go vet` pass; replay loads the fixtures into SQLite.
 
 **Wave 1: three agents in parallel**
@@ -73,9 +73,9 @@ Every task given to an agent contains:
 | The envelope can't be escaped | A fixture whose text contains a fake closing delimiter stays inside the envelope |
 | Webhooks are signed | A receiver verifies the HMAC; a wrong secret fails |
 
-**2. A few unit tests where the logic branches.** The trust defaults (table-driven, one row per rule) and the batcher timing (fake clock: inner ~1 min, known ~5 min, real → digest). Nothing else needs unit tests.
+**2. A few unit tests where the logic branches.** The trust defaults (table-driven, one row per rule) and the batcher timing (fake clock: priority ~1 min, known ~5 min, real → digest). Nothing else needs unit tests.
 
-**3. One end-to-end smoke test** (`make smoke`, also in CI): start the binary with replay, call each MCP tool once with an MCP client, start a local webhook receiver, and check that the inner fixture produces a ping. It's one script, not a suite.
+**3. One end-to-end smoke test** (`make smoke`, also in CI): start the binary with replay, call each MCP tool once with an MCP client, start a local webhook receiver, and check that the priority fixture produces a ping. It's one script, not a suite.
 
 **4. Human checks per wave:** the "Done when" lines in PLAN.md, run once by Gal on real data. Short, listed, ticked off in the PR.
 

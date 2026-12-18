@@ -14,28 +14,31 @@ import (
 type Tier int
 
 const (
-	TierUnset   Tier = iota // no label; use the default
-	TierSpam                // metadata and verdict only, never pings
-	TierUnknown             // first contact; envelope + signals, media withheld unless allowed
-	TierReal                // real people you don't really know; envelope
-	TierKnown               // full text
-	TierInner               // full text, immediate pings; only the owner sets it
+	TierUnset    Tier = iota // no label; use the default
+	TierSpam                 // metadata and verdict only, never pings
+	TierUnknown              // first contact; envelope + signals, media withheld unless allowed
+	TierReal                 // real people you don't really know; envelope
+	TierKnown                // full text
+	TierPriority             // full text, immediate pings; only the owner sets it (was "inner")
 )
 
 var tierNames = map[Tier]string{
 	TierUnset: "", TierSpam: "spam", TierUnknown: "unknown",
-	TierReal: "real", TierKnown: "known", TierInner: "inner",
+	TierReal: "real", TierKnown: "known", TierPriority: "priority",
 }
 
 func (t Tier) String() string { return tierNames[t] }
 
 func ParseTier(s string) (Tier, error) {
+	if s == "inner" { // the old name of priority, still accepted from agents and old audit rows
+		return TierPriority, nil
+	}
 	for t, n := range tierNames {
 		if n == s && t != TierUnset {
 			return t, nil
 		}
 	}
-	return TierUnset, fmt.Errorf("unknown tier %q (want inner, known, real, unknown or spam)", s)
+	return TierUnset, fmt.Errorf("unknown tier %q (want priority, known, real, unknown or spam)", s)
 }
 
 func (t Tier) MarshalText() ([]byte, error) { return []byte(t.String()), nil }
