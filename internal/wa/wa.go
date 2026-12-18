@@ -43,7 +43,8 @@ type Client struct {
 	status model.Status
 	cli    *whatsmeow.Client // current client; nil before Run
 
-	chatMu sync.Mutex // serializes read-modify-write of chat rows
+	chatMu   sync.Mutex // serializes read-modify-write of chat rows
+	muteSync sync.Once
 }
 
 var _ model.WA = (*Client)(nil)

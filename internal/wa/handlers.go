@@ -28,6 +28,13 @@ func (c *Client) handler(ctx context.Context, cli *whatsmeow.Client, loggedOut c
 			go func() {
 				c.syncGroups(ctx, cli)
 				c.syncContacts(ctx, cli)
+				// Mute and archive state lives in the regular_high app state. Re-read it in full
+				// once per process start, so installs paired before Mute handling existed catch up.
+				c.muteSync.Do(func() {
+					if err := cli.FetchAppState(ctx, appstate.WAPatchRegularHigh, true, false); err != nil {
+						slog.Warn("wa: mute/archive sync", "err", err)
+					}
+				})
 			}()
 		case *events.Disconnected, *events.StreamReplaced:
 			c.update(func(s *model.Status) { s.Connected = false })
@@ -45,6 +52,12 @@ func (c *Client) handler(ctx context.Context, cli *whatsmeow.Client, loggedOut c
 			if e.Name == appstate.WAPatchCriticalUnblockLow { // the contact list
 				c.syncContacts(ctx, cli)
 			}
+		case *events.Mute:
+			muted := mutedNow(e.Action.GetMuted(), e.Action.GetMuteEndTimestamp(), time.Now())
+			c.updateChat(ctx, pn(ctx, cli, e.JID, types.EmptyJID).String(), func(ch *model.Chat) { ch.Muted = muted })
+		case *events.Archive:
+			archived := e.Action.GetArchived()
+			c.updateChat(ctx, pn(ctx, cli, e.JID, types.EmptyJID).String(), func(ch *model.Chat) { ch.Archived = archived })
 		case *events.Contact:
 			c.syncContact(ctx, cli, e.JID)
 		case *events.PushName:
@@ -238,4 +251,20 @@ func (c *Client) updateChat(ctx context.Context, jid string, f func(*model.Chat)
 	if err := c.sink.UpsertChat(ctx, ch); err != nil {
 		slog.Warn("wa: storing chat", "err", err)
 	}
+}
+
+// mutedNow interprets a MuteAction: end -1 (or 0) means muted until unmuted; otherwise the
+// end time, in milliseconds (current clients) or seconds (older ones).
+func mutedNow(muted bool, end int64, now time.Time) bool {
+	if !muted {
+		return false
+	}
+	if end <= 0 {
+		return true
+	}
+	t := time.Unix(end, 0)
+	if end > 1e12 {
+		t = time.UnixMilli(end)
+	}
+	return t.After(now)
 }
