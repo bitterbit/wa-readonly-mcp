@@ -20,14 +20,17 @@
       <a href="/people?tab=all" class="rounded-md px-3 py-1.5 {{if eq .Tab "all"}}bg-slate-900 font-medium text-white{{else}}text-slate-600 hover:bg-slate-100{{end}}">All <span class="ml-1 {{if eq .Tab "all"}}text-slate-300{{else}}text-slate-400{{end}}">{{.All}}</span></a>
     </nav>
     <form method="get" action="/people" role="search">
-      <input type="hidden" name="tab" value="all">
+      <input type="hidden" name="tab" value="all">{{with .TierFilter}}<input type="hidden" name="tier" value="{{.}}">{{end}}
       <input type="search" name="q" value="{{.Q}}" placeholder="Search" aria-label="Search names and numbers" class="w-48 rounded-md border border-slate-200 px-3 py-1.5 text-sm focus:ring-2 focus:ring-slate-300 focus:outline-none">
     </form>
   </div>
+  <div class="flex flex-wrap items-center gap-1 px-5 pt-3 text-xs" aria-label="Filter by tier">
+    {{range .TierChips}}<a href="{{.URL}}" class="rounded-full px-2.5 py-0.5 {{if .On}}bg-slate-900 text-white{{else if .Empty}}text-slate-300 hover:bg-slate-50{{else}}text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100{{end}}"{{if .On}} aria-current="true" title="Show every tier"{{end}}>{{.Name}} <span class="{{if .On}}text-slate-400{{else}}text-slate-400{{end}}">{{.Count}}</span>{{if .On}} <span class="ml-0.5 text-slate-400">×</span>{{end}}</a>{{end}}
+  </div>
   {{if or .Why .Q}}
   <div class="flex items-center gap-2 px-5 pt-3 text-sm">
-    {{if .Why}}<span class="rounded-full bg-slate-900 px-3 py-1 text-white">{{.WhyText}} <span class="text-slate-400">· {{.Total}}</span> <a href="/people?tab=all{{with .Q}}&amp;q={{.}}{{end}}" class="ml-1 text-slate-400 hover:text-white" aria-label="Remove filter">×</a></span>{{end}}
-    {{if .Q}}<span class="rounded-full bg-slate-100 px-3 py-1 text-slate-700">“{{.Q}}” <span class="text-slate-400">· {{.Total}}</span> <a href="/people?tab=all{{with .Why}}&amp;why={{.}}{{end}}" class="ml-1 text-slate-400 hover:text-slate-900" aria-label="Clear search">×</a></span>{{end}}
+    {{if .Why}}<span class="rounded-full bg-slate-900 px-3 py-1 text-white">{{.WhyText}} <span class="text-slate-400">· {{.Total}}</span> <a href="{{.ClearWhyURL}}" class="ml-1 text-slate-400 hover:text-white" aria-label="Remove filter">×</a></span>{{end}}
+    {{if .Q}}<span class="rounded-full bg-slate-100 px-3 py-1 text-slate-700">“{{.Q}}” <span class="text-slate-400">· {{.Total}}</span> <a href="{{.ClearQURL}}" class="ml-1 text-slate-400 hover:text-slate-900" aria-label="Clear search">×</a></span>{{end}}
   </div>
   {{end}}
 
@@ -43,11 +46,11 @@
       <span class="font-medium text-slate-700 after:content-[counter(picked)_'_selected']"></span>
       <span class="text-slate-300">·</span>
       <span>Set to</span>
-      <button name="tier" value="inner" class="cursor-pointer rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 ring-emerald-300 hover:ring-1">inner</button>
-      <button name="tier" value="known" class="cursor-pointer rounded-full bg-sky-50 px-2 py-0.5 text-sky-700 ring-sky-300 hover:ring-1">known</button>
-      <button name="tier" value="real" class="cursor-pointer rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 ring-slate-300 hover:ring-1">real</button>
-      <button name="tier" value="unknown" class="cursor-pointer rounded-full bg-amber-50 px-2 py-0.5 text-amber-700 ring-amber-300 hover:ring-1">unknown</button>
-      <button name="tier" value="spam" class="cursor-pointer rounded-full bg-rose-50 px-2 py-0.5 text-rose-700 ring-rose-300 hover:ring-1">spam</button>
+      {{if ne $.TierFilter "inner"}}<button name="tier" value="inner" class="cursor-pointer rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 ring-emerald-300 hover:ring-1">inner</button>{{end}}
+      {{if ne $.TierFilter "known"}}<button name="tier" value="known" class="cursor-pointer rounded-full bg-sky-50 px-2 py-0.5 text-sky-700 ring-sky-300 hover:ring-1">known</button>{{end}}
+      {{if ne $.TierFilter "real"}}<button name="tier" value="real" class="cursor-pointer rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 ring-slate-300 hover:ring-1">real</button>{{end}}
+      {{if ne $.TierFilter "unknown"}}<button name="tier" value="unknown" class="cursor-pointer rounded-full bg-amber-50 px-2 py-0.5 text-amber-700 ring-amber-300 hover:ring-1">unknown</button>{{end}}
+      {{if ne $.TierFilter "spam"}}<button name="tier" value="spam" class="cursor-pointer rounded-full bg-rose-50 px-2 py-0.5 text-rose-700 ring-rose-300 hover:ring-1">spam</button>{{end}}
       <span class="text-slate-300">·</span>
       <button name="tier" value="automatic" class="cursor-pointer rounded-full px-2 py-0.5 text-slate-500 hover:bg-slate-100">automatic</button>
     </div>

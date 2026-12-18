@@ -38,8 +38,9 @@
 {{define "saved"}}{{/* The flash after an owner tier change (.Batch), its undo (.Undone) or a refused undo. */}}
 {{if .Batch}}<form method="post" action="/people/undo" class="mb-4 flex items-center gap-3 rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">
   <input type="hidden" name="batch" value="{{.Batch}}"><input type="hidden" name="back" value="{{.Back}}">
-  Saved <span class="text-emerald-300">·</span> <button class="cursor-pointer font-medium underline-offset-2 hover:underline">Undo</button>
+  Saved{{with .Same}} <span class="text-emerald-300">·</span> <span class="text-emerald-700">{{.}} already {{with $.SameTo}}{{.}}{{else}}there{{end}}, skipped</span>{{end}} <span class="text-emerald-300">·</span> <button class="cursor-pointer font-medium underline-offset-2 hover:underline">Undo</button>
 </form>
+{{else if .Same}}<p class="mb-4 rounded-md bg-white px-3 py-1.5 text-sm text-slate-600 ring-1 ring-slate-200">Nothing changed: {{if eq .Same 1}}it was{{else}}all {{.Same}} were{{end}} already {{with .SameTo}}{{.}}{{else}}there{{end}}.</p>
 {{else if .Undone}}{{template "flash" "Undone."}}
 {{else if .UndoFailed}}{{template "error" "Can't undo: a chat in that change was changed again since. Nothing was undone."}}
 {{end}}{{end}}

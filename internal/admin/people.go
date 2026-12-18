@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -89,6 +90,10 @@ func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 	if _, ok := whyTexts[why]; !ok {
 		why = ""
 	}
+	var tier model.Tier // the tier filter; unset: any
+	if t, err := model.ParseTier(qv.Get("tier")); err == nil {
+		tier = t
+	}
 	switch {
 	case tab == "active" || tab == "inner" || tab == "all":
 	case why != "" || q != "":
@@ -98,7 +103,7 @@ func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 	}
 	page, _ := strconv.Atoi(qv.Get("page"))
 	page = max(page, 1)
-	list, err := s.d.Store.PeopleList(ctx, store.PeopleQuery{Tab: tab, Search: q, Why: why, Page: page - 1})
+	list, err := s.d.Store.PeopleList(ctx, store.PeopleQuery{Tab: tab, Search: q, Why: why, Tier: tier, Page: page - 1})
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -119,27 +124,53 @@ func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 	for i, p := range list.Suggest {
 		suggest[i] = makeRow(p, counts)
 	}
+	tierName := ""
+	if tier != model.TierUnset {
+		tierName = tier.String()
+	}
+	// Tier chips: each tier's count under the current tab, search and why; a click filters to
+	// that tier, and clicking the chosen one again clears the filter.
+	var chips []tierChip
+	for _, name := range tierNames {
+		t, _ := model.ParseTier(name)
+		c := tierChip{Name: name, Count: num(list.TierCounts[t]), On: name == tierName, Empty: list.TierCounts[t] == 0}
+		c.URL = peopleURL(tab, why, q, name, 1)
+		if c.On {
+			c.URL = peopleURL(tab, why, q, "", 1)
+		}
+		chips = append(chips, c)
+	}
 	data := s.flash(r, map[string]any{
 		"Tab": tab, "Q": q, "Why": why, "WhyText": whyTexts[why], "Total": list.Total,
-		"Rows": rows, "Suggest": suggest, "Tiers": tierNames,
+		"Rows": rows, "Suggest": suggest, "Tiers": tierNames, "TierFilter": tierName, "TierChips": chips,
 		"Active": num(list.Active), "Inner": num(list.Inner), "All": num(list.All),
+		"ClearWhyURL": peopleURL("all", "", q, tierName, 1), "ClearQURL": peopleURL("all", why, "", tierName, 1),
 	})
 	if page > 1 {
-		data["PrevURL"] = peopleURL(tab, why, q, page-1)
+		data["PrevURL"] = peopleURL(tab, why, q, tierName, page-1)
 	}
 	if page*store.PeoplePageSize < list.Total {
-		data["NextURL"] = peopleURL(tab, why, q, page+1)
+		data["NextURL"] = peopleURL(tab, why, q, tierName, page+1)
 	}
 	s.render(w, http.StatusOK, "people.html", data)
 }
 
-func peopleURL(tab, why, q string, page int) string {
+// tierChip is one tier in the filter row above the list.
+type tierChip struct {
+	Name, Count, URL string
+	On, Empty        bool
+}
+
+func peopleURL(tab, why, q, tier string, page int) string {
 	v := url.Values{"tab": {tab}}
 	if why != "" {
 		v.Set("why", why)
 	}
 	if q != "" {
 		v.Set("q", q)
+	}
+	if tier != "" {
+		v.Set("tier", tier)
 	}
 	if page > 1 {
 		v.Set("page", strconv.Itoa(page))
@@ -155,6 +186,12 @@ func (s *server) flash(r *http.Request, data map[string]any) map[string]any {
 		data["Batch"] = b
 	}
 	data["Undone"] = qv.Get("undone") == "1"
+	if n, err := strconv.Atoi(qv.Get("same")); err == nil && n > 0 {
+		data["Same"] = n
+		if to := qv.Get("to"); to == "automatic" || slices.Contains(tierNames, to) {
+			data["SameTo"] = to
+		}
+	}
 	data["UndoFailed"] = qv.Get("undo") == "changed"
 	u := *r.URL
 	u.RawQuery = withoutFlash(qv).Encode()
@@ -166,17 +203,21 @@ func withoutFlash(v url.Values) url.Values {
 	v.Del("batch")
 	v.Del("undone")
 	v.Del("undo")
+	v.Del("same")
+	v.Del("to")
 	return v
 }
 
-// withParam returns the local path p with k=v set and any earlier flash removed.
-func withParam(p, k, v string) string {
+// withParam returns the local path p with the key-value pairs kv set and any earlier flash removed.
+func withParam(p string, kv ...string) string {
 	u, err := url.Parse(p)
 	if err != nil {
 		return p
 	}
 	q := withoutFlash(u.Query())
-	q.Set(k, v)
+	for i := 0; i+1 < len(kv); i += 2 {
+		q.Set(kv[i], kv[i+1])
+	}
 	u.RawQuery = q.Encode()
 	return u.RequestURI()
 }
@@ -222,6 +263,16 @@ func (s *server) setTier(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "pick at least one chat", http.StatusBadRequest)
 		return
 	}
+	// Skip chats the change wouldn't move: already at that tier, or already automatic.
+	clean, same, err := s.withoutNoOps(ctx, clean, target)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if len(clean) == 0 {
+		http.Redirect(w, r, withParam(back, "same", strconv.Itoa(same), "to", name), http.StatusSeeOther)
+		return
+	}
 	if len(clean) > 1 && f.Get("confirm") == "" {
 		raises, err := s.raises(ctx, clean, target)
 		if err != nil {
@@ -251,7 +302,41 @@ func (s *server) setTier(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	http.Redirect(w, r, withParam(back, "batch", batch), http.StatusSeeOther)
+	kv := []string{"batch", batch}
+	if same > 0 {
+		kv = append(kv, "same", strconv.Itoa(same), "to", name)
+	}
+	http.Redirect(w, r, withParam(back, kv...), http.StatusSeeOther)
+}
+
+// withoutNoOps drops the chats a change to target (unset: automatic) would leave as they are,
+// and returns how many it dropped. Setting a chat's current tier again is a no-op, even if
+// that tier is automatic today: pinning it adds nothing the owner can see.
+func (s *server) withoutNoOps(ctx context.Context, jids []string, target model.Tier) ([]string, int, error) {
+	var keep []string
+	for _, j := range jids {
+		l, err := s.d.Store.Label(ctx, j)
+		if err != nil {
+			return nil, 0, err
+		}
+		cur := model.TierUnset
+		switch {
+		case target == model.TierUnset: // automatic: a no-op only if there's no label
+		case l != nil:
+			cur = l.Tier
+		default:
+			f, err := s.d.Store.Facts(ctx, j)
+			if err != nil {
+				return nil, 0, err
+			}
+			cur = trust.DefaultTier(f)
+		}
+		if (target == model.TierUnset && l == nil) || (target != model.TierUnset && cur == target) {
+			continue
+		}
+		keep = append(keep, j)
+	}
+	return keep, len(jids) - len(keep), nil
 }
 
 // raises lists the chats whose effective tier the change would raise (target unset: automatic).

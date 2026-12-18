@@ -21,11 +21,12 @@ const (
 
 // PeopleQuery selects rows for the admin People page.
 type PeopleQuery struct {
-	Tab    string    // "active" (default), "inner" or "all"
-	Search string    // case-insensitive substring of a name, or digits of the number
-	Why    string    // only rows with this Why key ("" = any)
-	Page   int       // 0-based, PeoplePageSize rows each
-	Now    time.Time // zero: time.Now()
+	Tab    string     // "active" (default), "inner" or "all"
+	Search string     // case-insensitive substring of a name, or digits of the number
+	Why    string     // only rows with this Why key ("" = any)
+	Tier   model.Tier // only rows at this effective tier (TierUnset = any)
+	Page   int        // 0-based, PeoplePageSize rows each
+	Now    time.Time  // zero: time.Now()
 }
 
 // Person is one chat (a DM or a group) as the People page shows it.
@@ -46,10 +47,11 @@ func (p Person) JID() string { return p.Facts.JID }
 
 // People is one page of the People list plus what the tabs need.
 type People struct {
-	Rows               []Person // this page
-	Total              int      // rows matching the tab, search and why filter, before paging
-	Active, Inner, All int      // tab counts (search and why don't change them)
-	Suggest            []Person // Inner tab only: up to MaxSuggest known or real chats, most messages sent first
+	Rows               []Person           // this page
+	Total              int                // rows matching the tab, search, why and tier filters, before paging
+	TierCounts         map[model.Tier]int // rows per effective tier, matching the tab, search and why (not the tier filter)
+	Active, Inner, All int                // tab counts (search and why don't change them)
+	Suggest            []Person           // Inner tab only: up to MaxSuggest known or real chats, most messages sent first
 }
 
 // MaxSuggest caps the Inner tab's suggestions.
@@ -72,6 +74,7 @@ func (s *Store) PeopleList(ctx context.Context, q PeopleQuery) (People, error) {
 	}
 	since := q.Now.Add(-ActiveWindow)
 	match := searcher(q.Search)
+	out.TierCounts = map[model.Tier]int{}
 	var rows, suggest []Person
 	for _, p := range all {
 		active := !p.LastActivity.Before(since) && !p.LastActivity.IsZero()
@@ -97,6 +100,10 @@ func (s *Store) PeopleList(ctx context.Context, q PeopleQuery) (People, error) {
 			}
 		}
 		if (match != nil && !match(p)) || (q.Why != "" && p.Why != q.Why) {
+			continue
+		}
+		out.TierCounts[p.Tier]++
+		if q.Tier != model.TierUnset && p.Tier != q.Tier {
 			continue
 		}
 		rows = append(rows, p)

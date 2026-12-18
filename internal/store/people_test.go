@@ -313,3 +313,34 @@ func TestApplyTiersAndUndo(t *testing.T) {
 		t.Errorf("unknown batch: %v", err)
 	}
 }
+
+func TestPeopleListTierFilter(t *testing.T) {
+	st, now := testStore(t)
+	ctx := context.Background()
+	all, err := st.PeopleList(ctx, PeopleQuery{Tab: "all", Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[model.Tier]int{model.TierInner: 1, model.TierKnown: 2, model.TierReal: 1, model.TierUnknown: 2}
+	if fmt.Sprint(all.TierCounts) != fmt.Sprint(want) {
+		t.Fatalf("tier counts = %v, want %v", all.TierCounts, want)
+	}
+	known, err := st.PeopleList(ctx, PeopleQuery{Tab: "all", Tier: model.TierKnown, Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := jids(known.Rows); fmt.Sprint(got) != fmt.Sprint([]string{saved, oldDM}) || known.Total != 2 {
+		t.Fatalf("known rows = %v (total %d)", got, known.Total)
+	}
+	// The counts ignore the tier filter itself (so the other chips still show theirs), but follow the tab.
+	if fmt.Sprint(known.TierCounts) != fmt.Sprint(want) {
+		t.Errorf("filtered tier counts = %v, want %v", known.TierCounts, want)
+	}
+	act, err := st.PeopleList(ctx, PeopleQuery{Tier: model.TierKnown, Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := jids(act.Rows); fmt.Sprint(got) != fmt.Sprint([]string{saved}) || act.TierCounts[model.TierKnown] != 1 {
+		t.Errorf("active known rows = %v, counts %v", got, act.TierCounts)
+	}
+}
