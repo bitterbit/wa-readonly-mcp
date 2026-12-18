@@ -1,0 +1,28 @@
+BIN := bin/wa-readonly-mcp
+
+.PHONY: build check test smoke replay spike
+
+build:
+	go build -o $(BIN) ./cmd/wa-readonly-mcp
+
+# Everything CI runs, except smoke.
+check:
+	gofmt -l . | (! grep .) || (echo "gofmt needed"; exit 1)
+	go vet ./...
+	./scripts/check-readonly.sh
+	go test ./...
+
+test:
+	go test ./...
+
+# End-to-end on synthetic fixtures: one call per MCP tool, plus the ping (from wave 2).
+smoke: build
+	./scripts/smoke.sh
+
+# Run the server on synthetic fixtures (no WhatsApp). Data goes to ./data-replay.
+replay: build
+	$(BIN) serve -replay fixtures/synthetic.json -data ./data-replay
+
+# Phase 0 spike: links as a new companion device. Session goes to ./data-spike (never commit).
+spike:
+	go run ./cmd/spike -dir ./data-spike
