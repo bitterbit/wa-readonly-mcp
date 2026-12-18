@@ -2,6 +2,10 @@
 //
 //	wa-readonly-mcp serve [-data /data] [-replay fixtures/synthetic.json] [-mcp :8080] [-admin 127.0.0.1:8081]
 //	wa-readonly-mcp token -name claude-code -min-tier known [-data /data] [-replay] [-webhook URL -webhook-secret S]
+//	wa-readonly-mcp healthcheck [-admin 127.0.0.1:8081]
+//
+// WAMCP_DATA, WAMCP_MCP_ADDR and WAMCP_ADMIN_ADDR set the defaults of serve's -data, -mcp and
+// -admin (the Docker image uses them); flags still win. healthcheck reads WAMCP_ADMIN_ADDR too.
 package main
 
 import (
@@ -10,6 +14,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -38,6 +43,8 @@ func main() {
 		err = serve(os.Args[2:])
 	case "token":
 		err = token(os.Args[2:])
+	case "healthcheck":
+		err = healthcheck(os.Args[2:])
 	case "version":
 		fmt.Println(version)
 	default:
@@ -50,7 +57,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: wa-readonly-mcp serve|token|version [flags]  (-h for flags)")
+	fmt.Fprintln(os.Stderr, "usage: wa-readonly-mcp serve|token|healthcheck|version [flags]  (-h for flags)")
 	os.Exit(2)
 }
 
@@ -68,10 +75,10 @@ func openStore(dataDir string, replayMode bool) (*store.Store, error) {
 
 func serve(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
-	dataDir := fs.String("data", "./data", "data directory (app.db, wa.db)")
+	dataDir := fs.String("data", env("WAMCP_DATA", "./data"), "data directory (app.db, wa.db) [$WAMCP_DATA]")
 	replayPath := fs.String("replay", "", "load this fixture file into a fresh <data>/replay.db instead of connecting to WhatsApp")
-	mcpAddr := fs.String("mcp", ":8080", "MCP listen address")
-	adminAddr := fs.String("admin", "127.0.0.1:8081", "admin UI listen address (keep it local)")
+	mcpAddr := fs.String("mcp", env("WAMCP_MCP_ADDR", ":8080"), "MCP listen address [$WAMCP_MCP_ADDR]")
+	adminAddr := fs.String("admin", env("WAMCP_ADMIN_ADDR", "127.0.0.1:8081"), "admin UI listen address, keep it local [$WAMCP_ADMIN_ADDR]")
 	pingSpeedup := fs.Int("ping-speedup", 1, "divide every webhook delay by this (smoke tests only)")
 	fs.Parse(args)
 
@@ -140,6 +147,39 @@ func serve(args []string) error {
 		s.Shutdown(shutdown)
 	}
 	return err
+}
+
+// env returns the environment variable key, or def when it is unset or empty.
+func env(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+// healthcheck GETs the admin's /healthz and fails unless it answers 200. The container's
+// HEALTHCHECK runs it (the image has no shell or curl).
+func healthcheck(args []string) error {
+	fs := flag.NewFlagSet("healthcheck", flag.ExitOnError)
+	adminAddr := fs.String("admin", env("WAMCP_ADMIN_ADDR", "127.0.0.1:8081"), "admin UI address to check [$WAMCP_ADMIN_ADDR]")
+	fs.Parse(args)
+	host, port, err := net.SplitHostPort(*adminAddr)
+	if err != nil {
+		return err
+	}
+	if ip := net.ParseIP(host); host == "" || ip != nil && ip.IsUnspecified() {
+		host = "127.0.0.1"
+	}
+	c := http.Client{Timeout: 3 * time.Second}
+	resp, err := c.Get("http://" + net.JoinHostPort(host, port) + "/healthz")
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("healthz: %s", resp.Status)
+	}
+	return nil
 }
 
 // token creates an agent and prints its token once. Until the admin UI exists, this is how

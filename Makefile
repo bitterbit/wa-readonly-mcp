@@ -1,6 +1,6 @@
 BIN := bin/wa-readonly-mcp
 
-.PHONY: build check test smoke replay spike
+.PHONY: build check test smoke replay spike docker
 
 build:
 	go build -o $(BIN) ./cmd/wa-readonly-mcp
@@ -26,3 +26,7 @@ replay: build
 # Phase 0 spike: links as a new companion device. Session goes to ./data-spike (never commit).
 spike:
 	go run ./cmd/spike -dir ./data-spike
+
+# Local image for this machine's architecture (compose.yaml's default image).
+docker:
+	docker build --build-arg VERSION=$$(git describe --tags --always --dirty 2>/dev/null || echo dev) -t wa-readonly-mcp:local .
