@@ -186,7 +186,7 @@ func healthcheck(args []string) error {
 // agents are added.
 func token(args []string) error {
 	fs := flag.NewFlagSet("token", flag.ExitOnError)
-	dataDir := fs.String("data", "./data", "data directory")
+	dataDir := fs.String("data", env("WAMCP_DATA", "./data"), "data directory [$WAMCP_DATA]")
 	name := fs.String("name", "", "agent name (unique)")
 	minTier := fs.String("min-tier", "known", "lowest tier this agent can see: inner, known, real, unknown or spam")
 	replayMode := fs.Bool("replay", false, "add the agent to replay.db (for a server running with -replay)")
