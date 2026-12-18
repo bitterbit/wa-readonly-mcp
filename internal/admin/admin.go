@@ -65,6 +65,8 @@ func Handler(d Deps) http.Handler {
 	open.HandleFunc("GET /login", s.loginPage)
 	open.HandleFunc("POST /login", s.sameOrigin(s.loginSubmit))
 	open.HandleFunc("GET /style.css", serveCSS)
+	// Liveness for the container healthcheck: no data, no session needed.
+	open.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok\n")) })
 
 	authed := http.NewServeMux()
 	authed.HandleFunc("GET /{$}", s.healthPage)
