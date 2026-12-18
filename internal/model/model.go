@@ -60,7 +60,7 @@ type Chat struct {
 	CreatedByMe  bool      `json:"created_by_me,omitempty"` // groups only
 	Muted        bool      `json:"muted,omitempty"`
 	Archived     bool      `json:"archived,omitempty"`
-	LastActivity time.Time `json:"last_activity,omitempty"` // set by the store from messages
+	LastActivity time.Time `json:"last_activity,omitzero"` // set by the store from messages
 }
 
 type Contact struct {
@@ -107,8 +107,8 @@ type Message struct {
 	Media      *MediaRef `json:"media,omitempty"`
 	ReplyToWA  string    `json:"reply_to_wa,omitempty"` // WAID of the quoted message
 	MentionsMe bool      `json:"mentions_me,omitempty"` // @mention of the owner, or a reply to the owner
-	EditedAt   time.Time `json:"edited_at,omitempty"`
-	DeletedAt  time.Time `json:"deleted_at,omitempty"` // "delete for everyone": Text and Media are blanked
+	EditedAt   time.Time `json:"edited_at,omitzero"`
+	DeletedAt  time.Time `json:"deleted_at,omitzero"` // "delete for everyone": Text and Media are blanked
 	// History marks a message from WhatsApp's history sync: stored and searchable,
 	// but no outbox event, so it never pings or shows in get_updates. Not persisted.
 	History bool `json:"-"`
@@ -175,7 +175,7 @@ type Agent struct {
 	WebhookURL    string    `json:"webhook_url,omitempty"`
 	WebhookSecret string    `json:"-"`
 	CreatedAt     time.Time `json:"created_at"`
-	RevokedAt     time.Time `json:"revoked_at,omitempty"`
+	RevokedAt     time.Time `json:"revoked_at,omitzero"`
 }
 
 type EventKind string
@@ -242,7 +242,7 @@ type Status struct {
 	NeedsQR       bool      `json:"needs_qr"`
 	QRCode        string    `json:"-"` // current pairing code, admin UI only
 	OwnerJID      string    `json:"-"`
-	LastMessageAt time.Time `json:"last_message_at,omitempty"`
+	LastMessageAt time.Time `json:"last_message_at,omitzero"`
 	Mode          string    `json:"mode"` // "live" or "replay"
 	Version       string    `json:"version"`
 }
