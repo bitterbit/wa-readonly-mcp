@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS chats (
   first_seen    INTEGER NOT NULL,          -- unix seconds
   last_activity INTEGER NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS chats_activity ON chats(last_activity DESC, jid);
 
 CREATE TABLE IF NOT EXISTS contacts (
   jid           TEXT PRIMARY KEY,
@@ -50,6 +51,8 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS messages_chat_ts ON messages(chat_jid, ts);
 CREATE INDEX IF NOT EXISTS messages_sender ON messages(sender_jid, ts);
+-- The owner's own messages: "replied" and 30-day counts for the People page, index-only.
+CREATE INDEX IF NOT EXISTS messages_chat_from_me ON messages(chat_jid, ts) WHERE from_me = 1;
 
 CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
   text, content='messages', content_rowid='id', tokenize='unicode61 remove_diacritics 2'

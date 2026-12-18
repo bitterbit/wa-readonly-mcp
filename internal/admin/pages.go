@@ -15,6 +15,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/bitterbit/wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/store"
 	"github.com/bitterbit/wa-readonly-mcp/internal/trust"
 )
 
@@ -154,7 +155,7 @@ type personRow struct {
 	Tier      model.Tier
 	Label     *model.Label // nil: default tier
 	Signals   []string
-	Notes     []model.Note
+	NoteCount int
 }
 
 // peopleTable is what the "rows" template gets: the rows plus what each row's form needs.
@@ -168,73 +169,39 @@ func table(rows []personRow, back string, tiers []model.Tier) peopleTable {
 	return peopleTable{rows, back, tiers}
 }
 
-func (s *server) row(r *http.Request, jid, name string) (personRow, error) {
-	ctx := r.Context()
-	p := personRow{JID: jid, Name: name}
-	var err error
-	if p.Name == "" {
-		if p.Name, err = s.d.Store.DisplayName(ctx, jid); err != nil {
-			return p, err
-		}
-	}
-	f, err := s.d.Store.Facts(ctx, jid)
-	if err != nil {
-		return p, err
-	}
-	p.IsGroup = f.IsGroup
-	if p.Label, err = s.d.Store.Label(ctx, jid); err != nil {
-		return p, err
-	}
-	if p.Label != nil {
-		p.Tier = p.Label.Tier
-	} else {
-		p.Tier = trust.DefaultTier(f)
-	}
-	p.Signals = trust.Signals(f)
-	p.Notes, err = s.d.Store.Notes(ctx, jid)
-	return p, err
-}
-
 func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	filter, _ := model.ParseTier(r.URL.Query().Get("tier")) // "" or junk: no filter
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-
-	chats, err := s.d.Store.Chats(ctx, 1000, 0)
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	page = max(page, 1)
+	list, err := s.d.Store.PeopleList(ctx, store.PeopleQuery{Tab: "all", Search: q, Page: page - 1})
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var rows []personRow
-	for _, c := range chats {
-		p, err := s.row(r, c.JID, c.Name)
-		if err != nil {
-			s.fail(w, err)
-			return
-		}
-		if filter == model.TierUnset || p.Tier == filter {
-			rows = append(rows, p)
-		}
+	jids := make([]string, len(list.Rows))
+	for i, p := range list.Rows {
+		jids[i] = p.JID()
 	}
-	var found []personRow
-	if q != "" {
-		contacts, err := s.d.Store.SearchContacts(ctx, q, 50)
-		if err != nil {
-			s.fail(w, err)
-			return
-		}
-		for _, c := range contacts {
-			p, err := s.row(r, c.JID, "")
-			if err != nil {
-				s.fail(w, err)
-				return
-			}
-			found = append(found, p)
-		}
+	counts, err := s.d.Store.PageCounts(ctx, jids)
+	if err != nil {
+		s.fail(w, err)
+		return
 	}
-	s.render(w, http.StatusOK, "people.html", map[string]any{
-		"Rows": rows, "Found": found, "Q": q, "Filter": filter, "Tiers": tiers, "Back": r.URL.RequestURI(),
-	})
+	rows := make([]personRow, len(list.Rows))
+	for i, p := range list.Rows {
+		f := p.Facts
+		f.CommonGroups = counts[f.JID]
+		rows[i] = personRow{JID: f.JID, Name: p.Name, IsGroup: f.IsGroup, Tier: p.Tier, Label: p.Label, Signals: trust.Signals(f), NoteCount: p.NoteCount}
+	}
+	data := map[string]any{"Rows": rows, "Q": q, "Tiers": tiers, "Back": r.URL.RequestURI(), "Total": list.Total}
+	if page > 1 {
+		data["Prev"] = page - 1
+	}
+	if page*store.PeoplePageSize < list.Total {
+		data["Next"] = page + 1
+	}
+	s.render(w, http.StatusOK, "people.html", data)
 }
 
 func (s *server) setTier(w http.ResponseWriter, r *http.Request) {
