@@ -71,6 +71,9 @@ func (c *Client) Run(ctx context.Context) error {
 			return err
 		}
 		cli := whatsmeow.NewClient(device, waLog.Stdout("whatsmeow", "WARN", false))
+		// Without this, full app-state syncs (the first link, and the mute resync below) update
+		// whatsmeow's own store but emit no Mute/Archive/Contact events, so we'd never see them.
+		cli.EmitAppStateEventsOnFullSync = true
 		loggedOut := make(chan struct{}, 1)
 		cli.AddEventHandler(c.handler(ctx, cli, loggedOut))
 		c.mu.Lock()
