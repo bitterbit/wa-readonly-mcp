@@ -1,8 +1,7 @@
 // Package trust decides tiers and what an agent sees. It's pure logic: storage is reached
 // only through the Lookup interface.
 //
-// CONTRACT: the exported signatures below are fixed by the lead. The bodies are
-// pass-through stubs until the trust agent implements them (wave 1).
+// CONTRACT: the exported signatures below are fixed by the lead.
 package trust
 
 import (
@@ -11,6 +10,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
+	"time"
 
 	"wa-readonly-mcp/internal/model"
 )
@@ -22,15 +23,28 @@ type Lookup interface {
 }
 
 // DefaultTier applies the PLAN.md defaults. Never returns TierInner (only the owner sets that).
-// STUB: everything is known until implemented.
+// Muted and archived don't change the tier; they only lower pings (internal/events).
 func DefaultTier(f model.Facts) model.Tier {
-	return model.TierKnown
+	if f.IsGroup {
+		if f.CreatedByMe || f.Replied {
+			return model.TierReal
+		}
+		return model.TierUnknown
+	}
+	switch {
+	case f.Saved:
+		return model.TierKnown
+	case f.Replied:
+		return model.TierReal
+	default:
+		return model.TierUnknown
+	}
 }
 
 // Signals turns facts into short plain-language flags for the agent,
-// e.g. "not saved", "never replied", "foreign country code", "first message has a link".
-// STUB.
-func Signals(f model.Facts) []string { return nil }
+// e.g. "not in contacts", "you never replied", "foreign country code", "first message has a link".
+// Only facts, no scores. Implemented in signals.go.
+func Signals(f model.Facts) []string { return signals(f, time.Now()) }
 
 // Resolver combines explicit labels with defaults.
 type Resolver struct{ L Lookup }
@@ -53,14 +67,33 @@ func (r Resolver) Tier(ctx context.Context, jid string) (model.Tier, error) {
 
 // MessageTier is the tier a message is shown at: the chat's tier, except that a sender
 // whose own tier is spam is spam everywhere (PLAN.md "In groups, the group's tier decides").
-// STUB: chat tier only.
+// For FromMe messages the caller passes the owner's JID as the sender; the owner is never spam.
 func (r Resolver) MessageTier(ctx context.Context, chatJID, senderJID string) (model.Tier, error) {
-	return r.Tier(ctx, chatJID)
+	t, err := r.Tier(ctx, chatJID)
+	if err != nil || senderJID == "" || senderJID == chatJID {
+		return t, err
+	}
+	st, err := r.Tier(ctx, senderJID)
+	if err != nil {
+		return model.TierUnset, err
+	}
+	if st != model.TierSpam {
+		return t, nil
+	}
+	// A spam label on the owner (e.g. an agent demoting the owner's JID) is ignored.
+	f, err := r.L.Facts(ctx, senderJID)
+	if err != nil {
+		return model.TierUnset, err
+	}
+	if f.Phone != "" && f.Phone == f.OwnerPhone {
+		return t, nil
+	}
+	return model.TierSpam, nil
 }
 
 // Visible reports whether an agent may see anything from a chat at this tier.
 // A chat the agent can't see must not exist for it: not listed, not searchable, not in updates.
-// STUB: ceiling and exclusions only.
+// Spam chats are visible only to an agent whose MinTier is spam, and then only as metadata (Render).
 func Visible(a model.Agent, chatJID string, chatTier model.Tier) bool {
 	if slices.Contains(a.ExcludedChats, chatJID) {
 		return false
@@ -71,9 +104,8 @@ func Visible(a model.Agent, chatJID string, chatTier model.Tier) bool {
 var ErrPromote = errors.New("agents can only lower a tier; raising it is done by the owner in the admin UI")
 
 // CanDemote checks an agent's demote request: target must be a real tier strictly below current.
-// STUB.
 func CanDemote(current, target model.Tier) error {
-	if target == model.TierUnset || target >= current {
+	if target < model.TierSpam || target > model.TierInner || target >= current {
 		return ErrPromote
 	}
 	return nil
@@ -102,18 +134,59 @@ type RenderInput struct {
 // Render produces what the agent sees for one message, per PLAN.md "Trust tiers":
 // inner/known full; real/unknown wrapped in the nonce envelope with links defanged;
 // unknown media withheld unless the agent's MinTier allows unknown; spam metadata + verdict only.
-// STUB: pass-through, full text for everything.
+// Any other tier (e.g. unset) is treated as spam. Deleted messages never carry text or media.
 func Render(in RenderInput) model.RenderedMessage {
 	m := in.Msg
 	out := model.RenderedMessage{
-		ID: m.ID, Chat: m.ChatJID, ChatName: in.ChatName, Sender: m.SenderJID, SenderName: in.SenderName,
-		FromMe: m.FromMe, Time: m.Time, Tier: in.Tier, Kind: m.Kind, Text: m.Text, ReplyTo: in.ReplyTo,
-		MentionsMe: m.MentionsMe, Edited: !m.EditedAt.IsZero(), Deleted: !m.DeletedAt.IsZero(),
+		ID: m.ID, Chat: m.ChatJID, Sender: m.SenderJID, Time: m.Time, Tier: in.Tier, Kind: m.Kind,
+		Deleted: !m.DeletedAt.IsZero(),
 	}
-	if m.Media != nil {
+	switch in.Tier {
+	case model.TierInner, model.TierKnown, model.TierReal, model.TierUnknown:
+	default:
+		out.Verdict = cleanLine(in.Verdict, 80)
+		return out
+	}
+
+	out.FromMe, out.MentionsMe, out.Edited = m.FromMe, m.MentionsMe, !m.EditedAt.IsZero()
+	trusted := in.Tier >= model.TierKnown
+	showMedia := in.Tier != model.TierUnknown || in.Agent.MinTier <= model.TierUnknown
+	if trusted {
+		out.ChatName, out.SenderName, out.ReplyTo = in.ChatName, in.SenderName, in.ReplyTo
+	} else {
+		out.ChatName, out.SenderName, out.ReplyTo = cleanLine(in.ChatName, 40), cleanLine(in.SenderName, 40), cleanLine(in.ReplyTo, 40)
+	}
+	if in.Tier == model.TierUnknown {
+		out.Signals = in.Signals
+	}
+	if out.Deleted {
+		return out
+	}
+	if m.Media != nil && showMedia {
 		out.Media = &model.Media{Mime: m.Media.Mime, FileName: m.Media.FileName, Size: m.Media.Size, Seconds: m.Media.Seconds, Voice: m.Media.Voice}
+		if !trusted {
+			out.Media.FileName = cleanLine(m.Media.FileName, 40)
+		}
+	}
+	switch {
+	case trusted:
+		out.Text = m.Text
+	case m.Text != "":
+		out.Text = envelope(m.Text, in.Nonce)
 	}
 	return out
+}
+
+// envelope wraps untrusted text in nonce-delimited tags after defanging it.
+func envelope(text, nonce string) string {
+	if nonce == "" {
+		nonce = NewNonce()
+	}
+	var b strings.Builder
+	b.WriteString(EnvelopeHeader + "\n<untrusted-" + nonce + ">\n")
+	b.WriteString(defang(text))
+	b.WriteString("\n</untrusted-" + nonce + ">")
+	return b.String()
 }
 
 // EnvelopeHeader is the fixed line that opens every untrusted envelope.
