@@ -102,7 +102,8 @@ CREATE TABLE IF NOT EXISTS agents (
   webhook_url    TEXT NOT NULL DEFAULT '',
   webhook_secret TEXT NOT NULL DEFAULT '',
   created_at     INTEGER NOT NULL,
-  revoked_at     INTEGER NOT NULL DEFAULT 0
+  revoked_at     INTEGER NOT NULL DEFAULT 0,
+  can_promote    INTEGER NOT NULL DEFAULT 0  -- owner opt-in: may raise tiers up to known (MCP promote)
 );
 
 -- Webhook delivery state, owned by internal/events.

@@ -174,6 +174,7 @@ type Agent struct {
 	ExcludedChats []string  `json:"excluded_chats,omitempty"`
 	WebhookURL    string    `json:"webhook_url,omitempty"`
 	WebhookSecret string    `json:"-"`
+	CanPromote    bool      `json:"can_promote"` // owner opt-in: may raise tiers up to known via MCP
 	CreatedAt     time.Time `json:"created_at"`
 	RevokedAt     time.Time `json:"revoked_at,omitzero"`
 }

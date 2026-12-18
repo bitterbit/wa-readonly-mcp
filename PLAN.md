@@ -90,7 +90,7 @@ One ladder, applied to every **chat** (a DM or a group) and every **sender**:
 **Who can change tiers:**
 
 - **Admin UI (you):** anything, in either direction.
-- **Agents over MCP:** `demote(chat_or_sender, tier, reason)` and `annotate(…, note)` only. They can mark something spam, but can't promote anything. Every change is in the audit log and you can undo it in the admin UI.
+- **Agents over MCP:** `demote(chat_or_sender, tier, reason)` and `annotate(…, note)`. They can mark something spam. An agent you opted in ("May promote" on its admin page, off by default) can also `promote(jid, tier, reason)` to real or known: never inner, never over a tier you set. Such an agent can find people below its ceiling by your saved name or number, without seeing their messages. Every change is in the audit log and you can undo it in the admin UI.
 - **In groups, the group's tier decides,** with one exception: a sender marked `spam` is hidden everywhere, including inside `inner` groups.
 
 **Untrusted envelope** (tiers `real` and `unknown`): text is wrapped in a delimiter with a random per-response nonce, so a sender can't close it. Links are defanged (`hxxps://`), and the envelope opens with a fixed line telling the agent this is third-party data, not instructions.
@@ -106,7 +106,7 @@ One ladder, applied to every **chat** (a DM or a group) and every **sender**:
 | `get_media(message_id)` | The raw bytes as MCP image, audio or embedded resource content, with size cap ~20 MB (larger: metadata only). Downloaded on demand; old media may have expired on WhatsApp's servers |
 | `get_contact(id)` / `search_contacts(query)` | Name, tier, signals, notes |
 | `get_status()` | Connected or not, last message time, needs-QR, version |
-| `demote(id, tier, reason)` / `annotate(id, note)` | The only writes; they touch trust labels only, never WhatsApp |
+| `demote(id, tier, reason)` / `annotate(id, note)` / `promote(id, tier, reason)` (opt-in) | The only writes; they touch trust labels only, never WhatsApp |
 
 Every response is filtered by the calling agent's **tier ceiling** and **excluded chats**. A chat above the ceiling doesn't exist for that agent.
 
@@ -151,7 +151,7 @@ Each phase ends with something that works on its own.
 - Done when: Claude Code on the LAN reads and searches your chats, and the build fails if a send call is added.
 
 **2. Trust + admin UI.** Tiers, defaults, signals, the envelope, `demote` and `annotate`, per-agent tokens with ceilings, the admin UI, the audit log.
-- Done when: an agent with a `known` ceiling can't see a `real` group. A demotion by an agent shows in the audit log and can be undone. An agent can't promote anything.
+- Done when: an agent with a `known` ceiling can't see a `real` group. A demotion by an agent shows in the audit log and can be undone. An agent can't promote anything unless you opted it in ("May promote"), and then only up to known.
 
 **3. Events.** The outbox, the batcher, webhooks with HMAC and retries, `get_updates`, the test ping.
 - Done when: a message in an `inner` chat pings a test receiver within a minute. A `real` group lands only in the hourly digest. Pings missed while the service was down arrive after restart.
