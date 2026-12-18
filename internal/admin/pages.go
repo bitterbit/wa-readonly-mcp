@@ -15,8 +15,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/bitterbit/wa-readonly-mcp/internal/model"
-	"github.com/bitterbit/wa-readonly-mcp/internal/store"
-	"github.com/bitterbit/wa-readonly-mcp/internal/trust"
 )
 
 // tiers is the ladder, most trusted first, for select boxes.
@@ -145,79 +143,6 @@ func (s *server) pairQR(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/png")
 	w.Write(png)
-}
-
-// ---- people and groups ----
-
-type personRow struct {
-	JID, Name string
-	IsGroup   bool
-	Tier      model.Tier
-	Label     *model.Label // nil: default tier
-	Signals   []string
-	NoteCount int
-}
-
-func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-	page = max(page, 1)
-	list, err := s.d.Store.PeopleList(ctx, store.PeopleQuery{Tab: "all", Search: q, Page: page - 1})
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	jids := make([]string, len(list.Rows))
-	for i, p := range list.Rows {
-		jids[i] = p.JID()
-	}
-	counts, err := s.d.Store.PageCounts(ctx, jids)
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	rows := make([]personRow, len(list.Rows))
-	for i, p := range list.Rows {
-		f := p.Facts
-		f.CommonGroups = counts[f.JID]
-		rows[i] = personRow{JID: f.JID, Name: p.Name, IsGroup: f.IsGroup, Tier: p.Tier, Label: p.Label, Signals: trust.Signals(f), NoteCount: p.NoteCount}
-	}
-	data := map[string]any{"Rows": rows, "Q": q, "Tiers": tiers, "Back": r.URL.RequestURI(), "Total": list.Total}
-	if page > 1 {
-		data["Prev"] = page - 1
-	}
-	if page*store.PeoplePageSize < list.Total {
-		data["Next"] = page + 1
-	}
-	s.render(w, http.StatusOK, "people.html", data)
-}
-
-func (s *server) setTier(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	jid := strings.TrimSpace(r.PostFormValue("jid"))
-	if jid == "" {
-		http.Error(w, "missing jid", http.StatusBadRequest)
-		return
-	}
-	var err error
-	if t := r.PostFormValue("tier"); t == "default" {
-		err = s.d.Store.ClearLabel(ctx, jid, "owner")
-	} else {
-		tier, perr := model.ParseTier(t)
-		if perr != nil {
-			http.Error(w, perr.Error(), http.StatusBadRequest)
-			return
-		}
-		err = s.d.Store.SetLabel(ctx, model.Label{
-			JID: jid, Tier: tier, Source: "owner", SetBy: "owner", Reason: strings.TrimSpace(r.PostFormValue("reason")),
-		})
-	}
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	http.Redirect(w, r, localPath(r.PostFormValue("back"), "/people"), http.StatusSeeOther)
 }
 
 // localPath keeps redirects on this site: only "/path?query" is accepted.

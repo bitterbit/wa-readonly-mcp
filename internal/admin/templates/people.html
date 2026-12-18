@@ -1,27 +1,77 @@
 {{define "title"}}People and groups{{end}}
-{{define "content"}}
-<div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-  <div class="flex items-center justify-between px-5 py-4">
-    <h1 class="text-xl font-semibold">People and groups <span class="text-sm font-normal text-slate-400">{{.Total}}</span></h1>
-    <form method="get" action="/people"><input type="search" name="q" value="{{.Q}}" placeholder="Search" class="w-48 rounded-md border border-slate-200 px-3 py-1.5 text-sm focus:ring-2 focus:ring-slate-300 focus:outline-none"></form>
+{{define "row"}}
+<li class="group flex items-center gap-3 px-5 py-2 hover:bg-slate-50 focus-within:bg-slate-50 has-[:checked]:bg-sky-50/40">
+  <input type="checkbox" name="jid" value="{{.JID}}" aria-label="Select {{.Name}}" class="size-4 accent-slate-900 opacity-0 group-hover:opacity-100 checked:opacity-100 focus:opacity-100 checked:[counter-increment:picked]">
+  <div class="w-52 min-w-0"><a href="/people/{{.JID}}" class="block truncate font-medium hover:underline">{{.Name}}</a><p class="truncate text-xs text-slate-400">{{.Meta}}</p></div>
+  <p class="min-w-0 flex-1 truncate text-sm text-slate-500"><a href="/people?tab=all&amp;why={{.WhyKey}}" class="hover:underline">{{.Why}}</a>{{with .Warn}} <span class="text-amber-500" title="{{.}}">⚠</span>{{end}}</p>
+  <div class="hidden items-center gap-1 group-focus-within:flex group-hover:flex">
+    {{$jid := .JID}}{{range .Others}}<button name="one" value="{{.}} {{$jid}}" class="cursor-pointer rounded-full px-2 py-0.5 text-xs text-slate-500 {{if eq . "inner"}}hover:bg-emerald-50 hover:text-emerald-700{{else if eq . "known"}}hover:bg-sky-50 hover:text-sky-700{{else if eq . "real"}}hover:bg-slate-100 hover:text-slate-700{{else if eq . "unknown"}}hover:bg-amber-50 hover:text-amber-700{{else}}hover:bg-rose-50 hover:text-rose-700{{end}}">{{.}}</button>{{end}}
   </div>
-  <ul class="divide-y divide-slate-100 border-t border-slate-100">
-  {{range .Rows}}
-  <li class="flex items-center gap-3 px-5 py-2">
-    <div class="w-52 min-w-0"><p class="truncate font-medium">{{.Name}}</p><p class="truncate font-mono text-xs text-slate-400">{{.JID}}</p></div>
-    <p class="flex-1 truncate text-xs text-slate-500">{{range .Signals}}{{.}} · {{end}}</p>
-    <form method="post" action="/people/tier" class="flex items-center gap-1 text-xs">
-      <input type="hidden" name="jid" value="{{.JID}}"><input type="hidden" name="back" value="{{$.Back}}">
-      <select name="tier" class="rounded-md border border-slate-200 bg-white px-1 py-0.5">
-        {{$cur := .Tier}}{{range $.Tiers}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
-        <option value="default">automatic</option>
-      </select>
-      <button class="cursor-pointer rounded-md px-2 py-0.5 ring-1 ring-slate-200">Set</button>
+  <span class="w-24 shrink-0 text-right">{{with .Arrow}}<span class="mr-1 text-xs text-slate-400" title="{{$.ArrowTitle}}">{{.}}</span>{{end}}{{template "pill" .Tier}}</span>
+</li>
+{{end}}
+{{define "content"}}
+{{template "saved" .}}
+<div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+  <div class="flex items-center justify-between px-5 pt-4">
+    <nav class="flex gap-1 text-sm">
+      <a href="/people?tab=active" class="rounded-md px-3 py-1.5 {{if eq .Tab "active"}}bg-slate-900 font-medium text-white{{else}}text-slate-600 hover:bg-slate-100{{end}}">Active <span class="ml-1 {{if eq .Tab "active"}}text-slate-300{{else}}text-slate-400{{end}}">{{.Active}}</span></a>
+      <a href="/people?tab=inner" class="rounded-md px-3 py-1.5 {{if eq .Tab "inner"}}bg-slate-900 font-medium text-white{{else}}text-slate-600 hover:bg-slate-100{{end}}">Inner <span class="ml-1 {{if eq .Tab "inner"}}text-slate-300{{else}}text-slate-400{{end}}">{{.Inner}}</span></a>
+      <a href="/people?tab=all" class="rounded-md px-3 py-1.5 {{if eq .Tab "all"}}bg-slate-900 font-medium text-white{{else}}text-slate-600 hover:bg-slate-100{{end}}">All <span class="ml-1 {{if eq .Tab "all"}}text-slate-300{{else}}text-slate-400{{end}}">{{.All}}</span></a>
+    </nav>
+    <form method="get" action="/people" role="search">
+      <input type="hidden" name="tab" value="all">
+      <input type="search" name="q" value="{{.Q}}" placeholder="Search" aria-label="Search names and numbers" class="w-48 rounded-md border border-slate-200 px-3 py-1.5 text-sm focus:ring-2 focus:ring-slate-300 focus:outline-none">
     </form>
-    <span class="w-20 text-right">{{template "pill" .Tier.String}}</span>
-  </li>
-  {{else}}<li class="px-5 py-3 text-sm text-slate-400">No chats.</li>{{end}}
-  </ul>
-  <div class="flex justify-end gap-4 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">{{with .Prev}}<a href="/people?q={{$.Q}}&amp;page={{.}}">← Previous 50</a>{{end}}{{with .Next}}<a href="/people?q={{$.Q}}&amp;page={{.}}">Next 50 →</a>{{end}}</div>
+  </div>
+  {{if or .Why .Q}}
+  <div class="flex items-center gap-2 px-5 pt-3 text-sm">
+    {{if .Why}}<span class="rounded-full bg-slate-900 px-3 py-1 text-white">{{.WhyText}} <span class="text-slate-400">· {{.Total}}</span> <a href="/people?tab=all{{with .Q}}&amp;q={{.}}{{end}}" class="ml-1 text-slate-400 hover:text-white" aria-label="Remove filter">×</a></span>{{end}}
+    {{if .Q}}<span class="rounded-full bg-slate-100 px-3 py-1 text-slate-700">“{{.Q}}” <span class="text-slate-400">· {{.Total}}</span> <a href="/people?tab=all{{with .Why}}&amp;why={{.}}{{end}}" class="ml-1 text-slate-400 hover:text-slate-900" aria-label="Clear search">×</a></span>{{end}}
+  </div>
+  {{end}}
+
+  <form method="post" action="/people/tier" class="group/list mt-3 flex flex-col border-t border-slate-100 [counter-reset:picked]">
+    <input type="hidden" name="back" value="{{.Back}}">
+    <ul class="divide-y divide-slate-100">
+      {{range .Rows}}{{template "row" .}}{{else}}
+      <li class="px-5 py-6 text-center text-sm text-slate-400">{{if eq .Tab "inner"}}No inner chats yet.{{else if eq .Tab "active"}}Nothing active in the last 30 days.{{else}}No chats match.{{end}}</li>
+      {{end}}
+    </ul>
+    {{/* The bulk bar comes after the rows in the page so its CSS counter sees every checked box; order-first shows it on top. */}}
+    <div class="order-first hidden h-10 items-center gap-2 border-b border-slate-100 bg-slate-50 px-5 text-xs text-slate-500 group-has-[:checked]/list:flex">
+      <span class="font-medium text-slate-700 after:content-[counter(picked)_'_selected']"></span>
+      <span class="text-slate-300">·</span>
+      <span>Set to</span>
+      <button name="tier" value="inner" class="cursor-pointer rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 ring-emerald-300 hover:ring-1">inner</button>
+      <button name="tier" value="known" class="cursor-pointer rounded-full bg-sky-50 px-2 py-0.5 text-sky-700 ring-sky-300 hover:ring-1">known</button>
+      <button name="tier" value="real" class="cursor-pointer rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 ring-slate-300 hover:ring-1">real</button>
+      <button name="tier" value="unknown" class="cursor-pointer rounded-full bg-amber-50 px-2 py-0.5 text-amber-700 ring-amber-300 hover:ring-1">unknown</button>
+      <button name="tier" value="spam" class="cursor-pointer rounded-full bg-rose-50 px-2 py-0.5 text-rose-700 ring-rose-300 hover:ring-1">spam</button>
+      <span class="text-slate-300">·</span>
+      <button name="tier" value="automatic" class="cursor-pointer rounded-full px-2 py-0.5 text-slate-500 hover:bg-slate-100">automatic</button>
+    </div>
+    {{if eq .Tab "inner"}}
+    <p class="border-t border-slate-100 px-5 pt-4 pb-1 text-xs font-semibold tracking-wider text-slate-400 uppercase">Suggested</p>
+    <ul class="divide-y divide-slate-100">
+      {{range .Suggest}}
+      <li class="flex items-center gap-3 px-5 py-2">
+        <span class="size-4"></span>
+        <div class="w-52 min-w-0"><a href="/people/{{.JID}}" class="block truncate font-medium hover:underline">{{.Name}}</a><p class="truncate text-xs text-slate-400">{{.Meta}}</p></div>
+        <p class="flex-1 text-sm text-slate-500">{{.Sent}} sent · 30d</p>
+        <button name="one" value="inner {{.JID}}" class="cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-300 hover:bg-emerald-50">+ inner</button>
+      </li>
+      {{else}}
+      <li class="px-5 py-3 text-sm text-slate-400">No suggestions: they are known or real chats you wrote in during the last 30 days.</li>
+      {{end}}
+    </ul>
+    {{end}}
+    {{if or .PrevURL .NextURL}}
+    <div class="flex justify-end gap-4 border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
+      {{with .PrevURL}}<a href="{{.}}" class="hover:text-slate-900">← Previous 50</a>{{end}}
+      {{with .NextURL}}<a href="{{.}}" class="hover:text-slate-900">Next 50 →</a>{{end}}
+    </div>
+    {{end}}
+  </form>
 </div>
 {{end}}

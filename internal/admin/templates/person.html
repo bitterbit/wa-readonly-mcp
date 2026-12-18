@@ -1,0 +1,83 @@
+{{define "title"}}{{.Name}}{{end}}
+{{define "content"}}
+<div class="mx-auto max-w-3xl">
+{{template "saved" .}}
+<div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+  <div class="px-6 pt-5"><a href="/people" class="text-sm text-slate-500 hover:text-slate-900">← Active</a></div>
+
+  <div class="flex items-start gap-4 border-b border-slate-100 px-6 pt-3 pb-5">
+    <div class="grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 font-medium text-slate-500">{{.Avatar}}</div>
+    <div class="min-w-0 flex-1">
+      <h1 class="truncate text-xl font-semibold">{{.Name}}</h1>
+      <p class="text-sm text-slate-500">{{.Why}}</p>
+      {{with .Warn}}<p class="mt-0.5 text-xs text-amber-600" title="{{.}}">⚠ {{.}}</p>{{end}}
+    </div>
+    <div class="shrink-0 text-right">
+      <span class="rounded-full px-3 py-1 text-sm font-medium {{template "pillcls" .Tier}}" title="{{.Tier}}: {{meaning .Tier}}">{{.Tier}}</span>
+      <p class="mt-1 text-xs text-slate-400">{{.Source}}{{with .Label}}{{with .Reason}} · “{{.}}”{{end}}{{end}}</p>
+    </div>
+  </div>
+
+  <form method="post" action="/people/tier" class="group/trust grid grid-cols-[10rem_1fr] gap-6 border-b border-slate-100 px-6 py-5">
+    <input type="hidden" name="jid" value="{{.JID}}">
+    <input type="hidden" name="back" value="{{.Back}}">
+    <div>
+      <h2 class="text-sm font-medium">Trust</h2>
+      <p class="mt-1 text-xs text-slate-400">What agents may read</p>
+    </div>
+    <div>
+      <fieldset class="divide-y divide-slate-100 rounded-lg text-sm ring-1 ring-slate-200">
+        <legend class="sr-only">Tier</legend>
+        {{range .Options}}
+        <label class="flex cursor-pointer items-center gap-3 px-3 py-2 has-[:checked]:bg-slate-50">
+          <input type="radio" name="tier" value="{{.Value}}" class="size-4 accent-slate-900{{if not .Current}} alt{{end}}"{{if .Current}} checked{{end}}>
+          <span class="w-20 font-medium {{if eq .Value "automatic"}}text-slate-600{{else}}{{template "tiertext" .Value}}{{end}}">{{.Value}}</span><span class="text-slate-500">{{.Meaning}}</span>{{with .Note}}<span class="ml-auto text-xs text-slate-400">{{.}}</span>{{end}}
+        </label>
+        {{end}}
+      </fieldset>
+      <div class="mt-3 hidden items-center gap-2 group-has-[.alt:checked]/trust:flex">
+        <input type="text" name="reason" maxlength="200" placeholder="Reason (optional)" aria-label="Reason" class="flex-1 rounded-md border border-slate-200 px-3 py-1.5 text-sm focus:ring-2 focus:ring-slate-300 focus:outline-none">
+        <button class="cursor-pointer rounded-md bg-slate-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-700">Save</button>
+      </div>
+    </div>
+  </form>
+
+  <div class="grid grid-cols-[10rem_1fr] gap-6 px-6 py-5">
+    <h2 class="text-sm font-medium">Details</h2>
+    <div class="min-w-0 space-y-3 text-sm">
+      <dl class="grid grid-cols-[9rem_1fr] gap-y-1">
+        {{if .IsGroup}}
+        <dt class="text-slate-400">Members</dt><dd>{{.MemberCount}}</dd>
+        {{else}}
+        <dt class="text-slate-400">WhatsApp name</dt><dd class="truncate">{{with .PushName}}{{.}}{{else}}<span class="text-slate-400">none</span>{{end}}</dd>
+        {{end}}
+        <dt class="text-slate-400">First seen</dt><dd>{{.FirstSeen}}</dd>
+        {{if not .IsGroup}}<dt class="text-slate-400">Groups in common</dt><dd>{{.CommonGroups}}</dd>{{end}}
+        <dt class="text-slate-400">Agents</dt><dd>{{with .VisibleTo}}visible to {{.}}{{else}}<span class="text-slate-400">visible to no agent</span>{{end}}</dd>
+        <dt class="text-slate-400">JID</dt><dd class="truncate font-mono text-xs leading-5 text-slate-500">{{.JID}}</dd>
+      </dl>
+      <details class="group">
+        <summary class="cursor-pointer list-none text-slate-600"><span class="inline-block transition group-open:rotate-90">›</span> Messages · {{len .Messages}}</summary>
+        <ul class="mt-2 space-y-1 font-mono text-xs text-slate-600">
+          {{range .Messages}}<li class="break-words"><span class="text-slate-400">{{.When}} · {{.Who}}:</span> {{.Text}}</li>{{else}}<li class="text-slate-400">No messages stored.</li>{{end}}
+        </ul>
+      </details>
+      <details class="group">
+        <summary class="cursor-pointer list-none text-slate-600"><span class="inline-block transition group-open:rotate-90">›</span> Agent notes · {{len .Notes}}</summary>
+        <ul class="mt-2 space-y-1 text-slate-600">
+          {{range .Notes}}<li>“{{.Text}}” <span class="text-xs text-slate-400">{{.By}}, {{when .At}}</span></li>{{else}}<li class="text-slate-400">No notes.</li>{{end}}
+        </ul>
+      </details>
+      {{if .IsGroup}}
+      <details class="group">
+        <summary class="cursor-pointer list-none text-slate-600"><span class="inline-block transition group-open:rotate-90">›</span> Members · {{.MemberCount}}{{if gt .MemberCount (len .Members)}} (first {{len .Members}}){{end}}</summary>
+        <ul class="mt-2 columns-2 space-y-1 text-slate-600">
+          {{range .Members}}<li class="truncate"><a href="/people/{{.JID}}" class="hover:underline">{{.Name}}</a></li>{{end}}
+        </ul>
+      </details>
+      {{end}}
+    </div>
+  </div>
+</div>
+</div>
+{{end}}

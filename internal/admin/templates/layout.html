@@ -35,3 +35,11 @@
 {{define "pill"}}<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {{template "pillcls" .}}" title="{{.}}: {{meaning .}}">{{.}}</span>{{end}}
 {{define "flash"}}<p class="mb-4 rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">{{.}}</p>{{end}}
 {{define "error"}}<p class="mb-4 rounded-md bg-rose-50 px-3 py-1.5 text-sm text-rose-700">{{.}}</p>{{end}}
+{{define "saved"}}{{/* The flash after an owner tier change (.Batch), its undo (.Undone) or a refused undo. */}}
+{{if .Batch}}<form method="post" action="/people/undo" class="mb-4 flex items-center gap-3 rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">
+  <input type="hidden" name="batch" value="{{.Batch}}"><input type="hidden" name="back" value="{{.Back}}">
+  Saved <span class="text-emerald-300">·</span> <button class="cursor-pointer font-medium underline-offset-2 hover:underline">Undo</button>
+</form>
+{{else if .Undone}}{{template "flash" "Undone."}}
+{{else if .UndoFailed}}{{template "error" "Can't undo: a chat in that change was changed again since. Nothing was undone."}}
+{{end}}{{end}}
