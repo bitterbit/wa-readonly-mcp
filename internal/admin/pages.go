@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/bitterbit/wa-readonly-mcp/internal/model"
+	"github.com/bitterbit/wa-readonly-mcp/internal/store"
 )
 
 // tiers is the ladder, most trusted first, for select boxes.
@@ -332,15 +334,30 @@ const auditPageSize = 50
 type auditRow struct {
 	model.AuditEntry
 	DetailText string
+	Tier       *tierLine // label and label.clear rows, as one readable line
+}
+
+// tierLine reads "claude-desktop promoted Casey real → known: “reason”". From is "" when the
+// row has no prev (agent writes); To is "" for a reset to automatic.
+type tierLine struct {
+	Actor, Verb, Name, JID, From, To, Reason string
 }
 
 func (s *server) auditPage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
 	if before < 0 {
 		http.Error(w, "bad cursor", http.StatusBadRequest)
 		return
 	}
-	entries, err := s.d.Store.AuditLog(r.Context(), before, auditPageSize)
+	kind := r.URL.Query().Get("kind")
+	var actions []string
+	if kind == "tiers" {
+		actions = []string{"label", "label.clear"}
+	} else {
+		kind = ""
+	}
+	entries, err := s.d.Store.AuditLog(ctx, before, auditPageSize, actions...)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -348,10 +365,52 @@ func (s *server) auditPage(w http.ResponseWriter, r *http.Request) {
 	rows := make([]auditRow, len(entries))
 	for i, e := range entries {
 		rows[i] = auditRow{AuditEntry: e, DetailText: string(e.Detail)}
+		if e.Action == "label" || e.Action == "label.clear" {
+			if rows[i].Tier, err = s.tierLine(ctx, e); err != nil {
+				s.fail(w, err)
+				return
+			}
+		}
 	}
-	var next int64
+	data := map[string]any{"Rows": rows, "Kind": kind, "First": before == 0}
 	if len(entries) == auditPageSize {
-		next = entries[len(entries)-1].ID
+		v := url.Values{"before": {strconv.FormatInt(entries[len(entries)-1].ID, 10)}}
+		if kind != "" {
+			v.Set("kind", kind)
+		}
+		data["NextURL"] = "/audit?" + v.Encode()
 	}
-	s.render(w, http.StatusOK, "audit.html", map[string]any{"Rows": rows, "Next": next, "First": before == 0})
+	s.render(w, http.StatusOK, "audit.html", data)
+}
+
+func (s *server) tierLine(ctx context.Context, e model.AuditEntry) (*tierLine, error) {
+	a, err := store.ParseTierAudit(e.Detail)
+	if err != nil {
+		return nil, nil // an unreadable detail shows as raw JSON
+	}
+	l := &tierLine{Actor: e.Actor, JID: e.Target, Verb: "set"}
+	if e.Actor == "owner" {
+		l.Actor = "you"
+	}
+	if l.Name, err = s.name(ctx, e.Target); err != nil {
+		return nil, err
+	}
+	if a.Prev != nil {
+		l.From = a.Prev.Tier.String()
+	}
+	if e.Action == "label.clear" {
+		l.Verb = "reset"
+		return l, nil
+	}
+	if a.Label == nil {
+		return nil, nil
+	}
+	l.To, l.Reason = a.Label.Tier.String(), a.Label.Reason
+	if a.Label.Source == "agent" && a.Prev != nil && a.Prev.Tier != a.Label.Tier {
+		l.Verb = map[bool]string{true: "promoted", false: "demoted"}[a.Label.Tier > a.Prev.Tier]
+	}
+	if l.From == l.To {
+		l.From = ""
+	}
+	return l, nil
 }

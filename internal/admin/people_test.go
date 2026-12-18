@@ -151,3 +151,56 @@ func TestSaveAndUndo(t *testing.T) {
 		t.Error("refused undo: no message")
 	}
 }
+
+func TestAuditTierFilter(t *testing.T) {
+	h, st := newHandler(t)
+	seed(t, st)
+	c := setup(t, h)
+	ctx := context.Background()
+	if err := st.SetLabel(ctx, model.Label{JID: pSaved, Tier: model.TierReal, Source: "agent", SetBy: "test-agent", Reason: "colleague"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.ApplyTiers(ctx, []store.TierChange{{JID: pStranger, Label: &model.Label{Tier: model.TierSpam, Source: "owner", SetBy: "owner"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.ApplyTiers(ctx, []store.TierChange{{JID: pSaved}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Audit(ctx, model.AuditEntry{Actor: "test-agent", Action: "list_chats"}); err != nil {
+		t.Fatal(err)
+	}
+
+	body := do(h, "GET", "/audit?kind=tiers", nil, nil, c).Body.String()
+	strip := func(s string) string { // collapse tags and whitespace so the test reads like the page
+		var b strings.Builder
+		in := false
+		for _, r := range s {
+			switch {
+			case r == '<':
+				in = true
+			case r == '>':
+				in = false
+				b.WriteRune(' ')
+			case !in:
+				b.WriteRune(r)
+			}
+		}
+		return strings.Join(strings.Fields(b.String()), " ")
+	}
+	text := strip(body)
+	for _, want := range []string{
+		"test-agent set Alice Example → real : “colleague”",
+		"you set Erin &lt;b&gt;bold&lt;/b&gt; unknown → spam",
+		"you reset Alice Example to automatic",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("tier filter: missing %q in %q", want, text)
+		}
+	}
+	if strings.Contains(text, "list_chats") || strings.Contains(text, "agent.create") {
+		t.Error("tier filter shows other actions")
+	}
+	if all := do(h, "GET", "/audit", nil, nil, c).Body.String(); !strings.Contains(all, "list_chats") || !strings.Contains(strip(all), "you set Erin") {
+		t.Error("unfiltered audit: missing the MCP call or the readable tier row")
+	}
+}

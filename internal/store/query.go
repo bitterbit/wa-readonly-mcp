@@ -393,11 +393,17 @@ func (s *Store) Audit(ctx context.Context, e model.AuditEntry) error {
 }
 
 // AuditLog returns entries newest first, with id < before (0 = from the newest).
-func (s *Store) AuditLog(ctx context.Context, before int64, limit int) ([]model.AuditEntry, error) {
+// With actions, only entries with one of those actions are returned.
+func (s *Store) AuditLog(ctx context.Context, before int64, limit int, actions ...string) ([]model.AuditEntry, error) {
 	if before == 0 {
 		before = 1 << 62
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, at, actor, action, target, detail FROM audit WHERE id < ? ORDER BY id DESC LIMIT ?`, before, limit)
+	where, args := "id < ?", []any{before}
+	if len(actions) > 0 {
+		in, a := inList(actions)
+		where, args = where+" AND action IN ("+in+")", append(args, a...)
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, at, actor, action, target, detail FROM audit WHERE `+where+` ORDER BY id DESC LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}

@@ -1,20 +1,38 @@
 {{define "title"}}Audit log{{end}}
 {{define "content"}}
 <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-  <h1 class="px-5 py-4 text-xl font-semibold">Audit log</h1>
+  <div class="flex items-center justify-between px-5 py-4">
+    <h1 class="text-xl font-semibold">Audit log</h1>
+    <nav class="flex gap-1 text-sm">
+      <a href="/audit" class="rounded-md px-3 py-1.5 {{if not .Kind}}bg-slate-900 font-medium text-white{{else}}text-slate-600 hover:bg-slate-100{{end}}">Everything</a>
+      <a href="/audit?kind=tiers" class="rounded-md px-3 py-1.5 {{if eq .Kind "tiers"}}bg-slate-900 font-medium text-white{{else}}text-slate-600 hover:bg-slate-100{{end}}">Tier changes</a>
+    </nav>
+  </div>
   <table class="w-full table-fixed text-left text-sm">
     <thead class="border-y border-slate-100 bg-slate-50 text-xs text-slate-500">
-      <tr><th class="w-40 px-5 py-2 font-medium">When</th><th class="w-32 px-3 py-2 font-medium">Actor</th><th class="w-32 px-3 py-2 font-medium">Action</th><th class="px-3 py-2 font-medium">Target and detail</th></tr>
+      <tr><th class="w-44 px-5 py-2 font-medium">When</th>{{if .Kind}}<th class="px-3 py-2 font-medium">Change</th>{{else}}<th class="w-32 px-3 py-2 font-medium">Actor</th><th class="w-32 px-3 py-2 font-medium">Action</th><th class="px-3 py-2 font-medium">Target and detail</th>{{end}}</tr>
     </thead>
     <tbody class="divide-y divide-slate-100 align-top">
     {{range .Rows}}
-    <tr><td class="px-5 py-2 whitespace-nowrap text-slate-500">{{when .At}}</td><td class="truncate px-3 py-2">{{.Actor}}</td><td class="px-3 py-2">{{.Action}}</td>
-      <td class="px-3 py-2"><code class="font-mono text-xs">{{.Target}}</code> <code class="font-mono text-xs break-all text-slate-500">{{.DetailText}}</code></td></tr>
+    <tr>
+      <td class="px-5 py-2 whitespace-nowrap text-slate-500">{{when .At}}</td>
+      {{if .Tier}}{{with .Tier}}
+      <td class="px-3 py-2" colspan="{{if $.Kind}}1{{else}}3{{end}}">
+        <strong class="font-medium">{{.Actor}}</strong> {{.Verb}} <a href="/people/{{.JID}}" class="font-medium hover:underline">{{.Name}}</a>
+        {{if .To}}{{with .From}}{{template "pill" .}} <span class="text-slate-400">→</span>{{else}}<span class="text-slate-400">→</span>{{end}} {{template "pill" .To}}{{else}}to automatic{{end}}{{with .Reason}}<span class="text-slate-500">: “{{.}}”</span>{{end}}
+      </td>
+      {{end}}{{else}}
+      <td class="truncate px-3 py-2">{{.Actor}}</td><td class="px-3 py-2">{{.Action}}</td>
+      <td class="px-3 py-2"><code class="font-mono text-xs">{{.Target}}</code> <code class="font-mono text-xs break-all text-slate-500">{{.DetailText}}</code></td>
+      {{end}}
+    </tr>
     {{else}}
     <tr><td colspan="4" class="px-5 py-3 text-slate-400">Nothing here.</td></tr>
     {{end}}
     </tbody>
   </table>
-  <div class="flex justify-end gap-4 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">{{if not .First}}<a href="/audit" class="hover:text-slate-900">Newest</a>{{end}}{{if .Next}}<a href="/audit?before={{.Next}}" class="hover:text-slate-900">Older →</a>{{end}}</div>
+  {{if or (not .First) .NextURL}}
+  <div class="flex justify-end gap-4 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">{{if not .First}}<a href="/audit{{if .Kind}}?kind={{.Kind}}{{end}}" class="hover:text-slate-900">Newest</a>{{end}}{{with .NextURL}}<a href="{{.}}" class="hover:text-slate-900">Older →</a>{{end}}</div>
+  {{end}}
 </div>
 {{end}}
