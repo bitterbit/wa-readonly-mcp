@@ -9,8 +9,9 @@ services:
     ports:
       # MCP for agents. Set WAMCP_MCP_BIND=127.0.0.1 (or a Tailscale IP) to keep it off the LAN.
       - "${WAMCP_MCP_BIND:-0.0.0.0}:${WAMCP_MCP_PORT:-8080}:8080"
-      # Admin UI: the host's loopback only. Reach it on the host or over an SSH tunnel.
-      - "127.0.0.1:${WAMCP_ADMIN_PORT:-8081}:8081"
+      # Admin UI: the host's loopback by default; reach it on the host or over an SSH tunnel.
+      # Set WAMCP_ADMIN_BIND=0.0.0.0 to open it to your LAN (plain HTTP, password-protected).
+      - "${WAMCP_ADMIN_BIND:-127.0.0.1}:${WAMCP_ADMIN_PORT:-8081}:8081"
     volumes:
       - data:/data
     environment:

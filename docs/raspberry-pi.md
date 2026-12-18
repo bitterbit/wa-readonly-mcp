@@ -52,7 +52,7 @@ docker save wa-readonly-mcp:local | ssh <user>@<pi-host>.local docker load
 
 Then leave `WAMCP_IMAGE` out of `.env` (the default is `wa-readonly-mcp:local`).
 
-Settings in `.env`: `WAMCP_MCP_PORT` (default 8080), `WAMCP_ADMIN_PORT` (default 8081), `WAMCP_MCP_BIND` (default `0.0.0.0`, i.e. the LAN).
+Settings in `.env`: `WAMCP_MCP_PORT` (default 8080), `WAMCP_ADMIN_PORT` (default 8081), `WAMCP_MCP_BIND` (default `0.0.0.0`, i.e. the LAN), `WAMCP_ADMIN_BIND` (default `127.0.0.1`, the Pi only).
 
 ## 4. Pair and create a token
 
@@ -62,7 +62,11 @@ The admin UI listens on the Pi's `127.0.0.1` only. From your computer, open a tu
 ssh -L 8081:127.0.0.1:8081 <user>@<pi-host>.local
 ```
 
-Then, in a browser on your computer, open <http://localhost:8081>:
+Then, in a browser on your computer, open <http://localhost:8081>.
+
+On a home network you trust, you can skip the tunnel: set `WAMCP_ADMIN_BIND=0.0.0.0` in `.env`, run `docker compose up -d`, and open `http://<pi-host>.local:8081` from any device on the LAN. The admin is plain HTTP, so the password crosses your network unencrypted, and anyone on the LAN can reach the login page. The Cloudflare tunnel never publishes the admin either way.
+
+In the admin:
 
 1. Set the admin password (at least 12 characters).
 2. **Pair:** on your phone, WhatsApp → Settings → Linked devices → Link a device, and scan the QR.
