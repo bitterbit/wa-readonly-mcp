@@ -258,9 +258,9 @@ func TestSelectAllAndLegend(t *testing.T) {
 	seed(t, st)
 	c := setup(t, h)
 
-	// Select all ticks every row on the page and turns into "Clear selection".
+	// Select all ticks every row on the page; the bulk bar's Clear reloads it with none ticked.
 	body := do(h, "GET", "/people?tab=all&sel=all", nil, nil, c).Body.String()
-	if strings.Count(body, `name="jid" value=`) != 3 || strings.Count(body, ` checked aria-label="Select`) != 3 || !strings.Contains(body, "Clear selection") {
+	if strings.Count(body, `name="jid" value=`) != 3 || strings.Count(body, ` checked aria-label="Select`) != 3 || !strings.Contains(body, `<a href="/people?tab=all" class="ml-auto text-slate-400 hover:text-slate-900">Clear</a>`) {
 		t.Fatalf("select all: rows not all ticked")
 	}
 	if body := do(h, "GET", "/people?tab=all", nil, nil, c).Body.String(); strings.Contains(body, ` checked aria-label="Select`) || !strings.Contains(body, "Select all") {

@@ -166,6 +166,10 @@ func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 	}
 	sel.RawQuery = sv.Encode()
 	data["SelURL"] = sel.RequestURI()
+	// "Clear" in the bulk bar reloads the page with nothing ticked.
+	sv.Del("sel")
+	sel.RawQuery = sv.Encode()
+	data["ClearSelURL"] = sel.RequestURI()
 	if page > 1 {
 		data["PrevURL"] = peopleURL(tab, why, q, tierName, page-1)
 	}
