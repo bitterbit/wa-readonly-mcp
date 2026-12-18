@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,6 +23,7 @@ const (
 type PeopleQuery struct {
 	Tab    string    // "active" (default), "inner" or "all"
 	Search string    // case-insensitive substring of a name, or digits of the number
+	Why    string    // only rows with this Why key ("" = any)
 	Page   int       // 0-based, PeoplePageSize rows each
 	Now    time.Time // zero: time.Now()
 }
@@ -36,6 +38,8 @@ type Person struct {
 	NoteCount    int
 	Auto         model.Tier // trust.DefaultTier(Facts)
 	Tier         model.Tier // effective: the label's tier, else Auto
+	Why          string     // trust.Reason key, or trust.ReasonOwner / ReasonAgent when labelled
+	Sent         int        // Inner suggestions only: the owner's messages in the ActiveWindow
 }
 
 func (p Person) JID() string { return p.Facts.JID }
@@ -43,9 +47,13 @@ func (p Person) JID() string { return p.Facts.JID }
 // People is one page of the People list plus what the tabs need.
 type People struct {
 	Rows               []Person // this page
-	Total              int      // rows matching the tab and search, before paging
-	Active, Inner, All int      // tab counts (search doesn't change them)
+	Total              int      // rows matching the tab, search and why filter, before paging
+	Active, Inner, All int      // tab counts (search and why don't change them)
+	Suggest            []Person // Inner tab only: up to MaxSuggest known or real chats, most messages sent first
 }
+
+// MaxSuggest caps the Inner tab's suggestions.
+const MaxSuggest = 10
 
 // PeopleList runs one statement over every chat. Tiers, tab counts, filters and the page
 // slice are computed in Go, so the tier rule stays in trust.DefaultTier.
@@ -64,7 +72,7 @@ func (s *Store) PeopleList(ctx context.Context, q PeopleQuery) (People, error) {
 	}
 	since := q.Now.Add(-ActiveWindow)
 	match := searcher(q.Search)
-	var rows []Person
+	var rows, suggest []Person
 	for _, p := range all {
 		active := !p.LastActivity.Before(since) && !p.LastActivity.IsZero()
 		out.All++
@@ -73,6 +81,9 @@ func (s *Store) PeopleList(ctx context.Context, q PeopleQuery) (People, error) {
 		}
 		if p.Tier == model.TierInner {
 			out.Inner++
+		}
+		if q.Tab == "inner" && active && p.Facts.Replied && (p.Tier == model.TierKnown || p.Tier == model.TierReal) {
+			suggest = append(suggest, p)
 		}
 		switch q.Tab {
 		case "all":
@@ -85,12 +96,17 @@ func (s *Store) PeopleList(ctx context.Context, q PeopleQuery) (People, error) {
 				continue
 			}
 		}
-		if match != nil && !match(p) {
+		if (match != nil && !match(p)) || (q.Why != "" && p.Why != q.Why) {
 			continue
 		}
 		rows = append(rows, p)
 	}
 	out.Total = len(rows)
+	if len(suggest) > 0 {
+		if out.Suggest, err = s.rankSuggestions(ctx, suggest, since); err != nil {
+			return out, err
+		}
+	}
 	lo := max(q.Page, 0) * PeoplePageSize
 	if lo < len(rows) {
 		out.Rows = rows[lo:min(lo+PeoplePageSize, len(rows))]
@@ -140,16 +156,85 @@ func (s *Store) people(ctx context.Context, ownerPhone string) ([]Person, error)
 		if p.Name == "" {
 			p.Name = NumberName(f.JID)
 		}
-		p.Auto, p.Tier = trust.DefaultTier(*f), trust.DefaultTier(*f)
+		p.Auto, p.Tier, p.Why = trust.DefaultTier(*f), trust.DefaultTier(*f), trust.Reason(*f)
 		if lTier.Valid {
 			t, err := model.ParseTier(lTier.String)
 			if err != nil {
 				return nil, err
 			}
 			p.Label = &model.Label{JID: f.JID, Tier: t, Source: lSource.String, SetBy: lSetBy.String, Reason: lReason.String, SetAt: fromUnix(lAt.Int64)}
-			p.Tier = t
+			p.Tier, p.Why = t, trust.ReasonOwner
+			if p.Label.Source == "agent" {
+				p.Why = trust.ReasonAgent
+			}
 		}
 		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// rankSuggestions orders Inner candidates by the owner's messages since, keeping MaxSuggest.
+func (s *Store) rankSuggestions(ctx context.Context, cand []Person, since time.Time) ([]Person, error) {
+	jids := make([]string, len(cand))
+	for i, p := range cand {
+		jids[i] = p.JID()
+	}
+	sent, err := s.OwnerMessageCounts(ctx, jids, since)
+	if err != nil {
+		return nil, err
+	}
+	for i := range cand {
+		cand[i].Sent = sent[cand[i].JID()]
+	}
+	slices.SortStableFunc(cand, func(a, b Person) int { return b.Sent - a.Sent }) // ties stay newest first
+	return cand[:min(len(cand), MaxSuggest)], nil
+}
+
+// OwnerMessageCounts counts the owner's own messages per chat since a time, in one grouped
+// statement (index-only on messages_chat_from_me). Chats with none are absent.
+func (s *Store) OwnerMessageCounts(ctx context.Context, jids []string, since time.Time) (map[string]int, error) {
+	out := map[string]int{}
+	if len(jids) == 0 {
+		return out, nil
+	}
+	in, args := inList(jids)
+	rows, err := s.db.QueryContext(ctx, `SELECT chat_jid, COUNT(*) FROM messages
+		WHERE from_me = 1 AND ts >= ? AND chat_jid IN (`+in+`) GROUP BY chat_jid`, append([]any{since.Unix()}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var jid string
+		var n int
+		if err := rows.Scan(&jid, &n); err != nil {
+			return nil, err
+		}
+		out[jid] = n
+	}
+	return out, rows.Err()
+}
+
+// Member is one member of a group, with the best name the store has for them ("" if none).
+type Member struct{ JID, Name string }
+
+// GroupMembers returns up to limit members of a group, saved contacts first, then by name.
+func (s *Store) GroupMembers(ctx context.Context, groupJID string, limit int) ([]Member, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT gm.member_jid,
+		COALESCE(NULLIF(ct.saved_name,''), NULLIF(ct.business_name,''), NULLIF(ct.push_name,''), '') AS name
+		FROM group_members gm LEFT JOIN contacts ct ON ct.jid = gm.member_jid
+		WHERE gm.group_jid = ? ORDER BY COALESCE(ct.saved_name,'') = '', name = '', name, gm.member_jid LIMIT ?`, groupJID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Member
+	for rows.Next() {
+		var m Member
+		if err := rows.Scan(&m.JID, &m.Name); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
 	}
 	return out, rows.Err()
 }

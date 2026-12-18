@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -160,5 +161,155 @@ func TestPageCounts(t *testing.T) {
 	want := map[string]int{saved: 2, stranger: 1, replied: 1, myGroup: 3, otherGrp: 4}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("PageCounts = %v, want %v", got, want)
+	}
+}
+
+func TestPeopleListWhy(t *testing.T) {
+	st, now := testStore(t)
+	ctx := context.Background()
+	if err := st.SetLabel(ctx, model.Label{JID: stranger, Tier: model.TierSpam, Source: "agent", SetBy: "test-agent", Reason: "prize scam"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := st.PeopleList(ctx, PeopleQuery{Tab: "all", Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	why := map[string]string{}
+	for _, r := range p.Rows {
+		why[r.JID()] = r.Why
+	}
+	want := map[string]string{saved: "dm.saved", replied: "dm.replied", oldDM: "dm.saved", stranger: "agent", myGroup: "owner", otherGrp: "group.none"}
+	if fmt.Sprint(why) != fmt.Sprint(want) {
+		t.Fatalf("why = %v, want %v", why, want)
+	}
+	for key, n := range map[string]int{"dm.saved": 2, "agent": 1, "owner": 1, "group.none": 1, "dm.none": 0} {
+		got, err := st.PeopleList(ctx, PeopleQuery{Tab: "all", Why: key, Now: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Total != n || len(got.Rows) != n || got.All != 6 {
+			t.Errorf("why %s: total %d rows %d all %d, want %d", key, got.Total, len(got.Rows), got.All, n)
+		}
+	}
+}
+
+func TestInnerSuggestions(t *testing.T) {
+	st, now := testStore(t)
+	ctx := context.Background()
+	// saved (known) gets one message from the owner; replied (real) has two. oldDM is inactive.
+	if err := st.AddMessage(ctx, model.Message{ChatJID: saved, WAID: "S1", SenderJID: owner, FromMe: true, Time: now.Add(-time.Hour), Kind: model.KindText}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := st.PeopleList(ctx, PeopleQuery{Tab: "inner", Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, s := range p.Suggest {
+		got = append(got, fmt.Sprintf("%s:%d", s.JID(), s.Sent))
+	}
+	if want := []string{replied + ":2", saved + ":1"}; fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("suggestions = %v, want %v", got, want)
+	}
+	if p, _ := st.PeopleList(ctx, PeopleQuery{Tab: "active", Now: now}); p.Suggest != nil {
+		t.Errorf("suggestions outside the Inner tab: %v", p.Suggest)
+	}
+}
+
+func TestApplyTiersAndUndo(t *testing.T) {
+	st, _ := testStore(t)
+	ctx := context.Background()
+	agentLabel := model.Label{JID: stranger, Tier: model.TierSpam, Source: "agent", SetBy: "test-agent", Reason: "prize scam"}
+	if err := st.SetLabel(ctx, agentLabel); err != nil {
+		t.Fatal(err)
+	}
+	tierOf := func(jid string) string {
+		t.Helper()
+		l, err := st.Label(ctx, jid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l == nil {
+			return "auto"
+		}
+		return l.Tier.String() + "/" + l.SetBy
+	}
+
+	byOwner := func(t model.Tier) *model.Label {
+		return &model.Label{Tier: t, Source: "owner", SetBy: "owner", Reason: "checked"}
+	}
+	batch, err := st.ApplyTiers(ctx, []TierChange{
+		{JID: saved, Label: byOwner(model.TierInner)},  // automatic known -> inner
+		{JID: stranger, Label: nil},                    // agent spam -> automatic
+		{JID: myGroup, Label: byOwner(model.TierReal)}, // owner inner -> real
+		{JID: saved, Label: byOwner(model.TierSpam)},   // repeated: ignored
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "inner/owner auto real/owner" {
+		t.Fatalf("after apply: %s", got)
+	}
+
+	// Each audit row has the batch and the previous state.
+	log, err := st.AuditLog(ctx, 0, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev := map[string]string{}
+	for _, e := range log {
+		a, err := ParseTierAudit(e.Detail)
+		if err != nil || a.Batch != batch || a.Prev == nil {
+			t.Fatalf("audit row %+v: %+v, %v", e, a, err)
+		}
+		p := a.Prev.Tier.String()
+		if a.Prev.Label != nil {
+			p += "/" + a.Prev.Label.SetBy
+		}
+		prev[e.Target] = e.Action + " from " + p
+	}
+	want := map[string]string{saved: "label from known", stranger: "label.clear from spam/test-agent", myGroup: "label from inner/owner"}
+	if fmt.Sprint(prev) != fmt.Sprint(want) {
+		t.Fatalf("prev = %v, want %v", prev, want)
+	}
+
+	// Undo restores exactly, including the agent's label.
+	undo, err := st.UndoBatch(ctx, batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "auto spam/test-agent inner/owner" {
+		t.Fatalf("after undo: %s", got)
+	}
+	if l, _ := st.Label(ctx, stranger); l.Reason != agentLabel.Reason || l.Source != "agent" {
+		t.Errorf("restored agent label: %+v", l)
+	}
+	// The undo is a batch too; the original batch can't be undone twice (its chats changed since).
+	if _, err := st.UndoBatch(ctx, batch); !errors.Is(err, ErrChanged) {
+		t.Errorf("second undo: %v, want ErrChanged", err)
+	}
+	if _, err := st.UndoBatch(ctx, undo); err != nil {
+		t.Fatalf("undo the undo: %v", err)
+	}
+	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "inner/owner auto real/owner" {
+		t.Fatalf("after redo: %s", got)
+	}
+
+	// A chat changed since (here by an agent): undo refuses and changes nothing.
+	b2, err := st.ApplyTiers(ctx, []TierChange{{JID: replied, Label: byOwner(model.TierKnown)}, {JID: otherGrp, Label: byOwner(model.TierSpam)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetLabel(ctx, model.Label{JID: otherGrp, Tier: model.TierUnknown, Source: "agent", SetBy: "test-agent", Reason: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UndoBatch(ctx, b2); !errors.Is(err, ErrChanged) {
+		t.Fatalf("undo after a change: %v, want ErrChanged", err)
+	}
+	if got := tierOf(replied) + " " + tierOf(otherGrp); got != "known/owner unknown/test-agent" {
+		t.Fatalf("a refused undo changed something: %s", got)
+	}
+	if _, err := st.UndoBatch(ctx, "nope"); !errors.Is(err, ErrNoBatch) {
+		t.Errorf("unknown batch: %v", err)
 	}
 }
