@@ -38,3 +38,10 @@ real bug that happened; otherwise none. Extend an existing test or fixture; don'
 helpers or harnesses. Flag every test that doesn't meet this bar and ask for it to be cut.
 
 Run `make check` (gofmt, vet, check-readonly, tests) and `make smoke`.
+
+## PR descriptions
+Keep them very short and plain, so a reader gets the change in a few seconds:
+- One sentence on what the PR lets someone do or fixes.
+- Two to four bullets on what changes and why, in everyday words. Name tools or files only when needed.
+- One line on how it was checked (e.g. `make check` and `make smoke` pass).
+No Before/After/How sections, no test lists, no internal helper names.
