@@ -344,6 +344,20 @@ func (s *Store) SetLabel(ctx context.Context, l model.Label) error {
 	return s.Audit(ctx, model.AuditEntry{Actor: l.SetBy, Action: "label", Target: l.JID, Detail: mustJSON(l)})
 }
 
+// OwnerLabeled reports whether the owner's latest tier decision on jid is a label, even if an
+// agent has since overwritten it (a demotion replaces the owner's label). A clear back to the
+// automatic tier ends it. promote uses this so demote-then-promote can't undo an owner's choice.
+func (s *Store) OwnerLabeled(ctx context.Context, jid string) (bool, error) {
+	var action string
+	err := s.db.QueryRowContext(ctx, `SELECT action FROM audit WHERE target = ? AND
+		((action = 'label' AND json_extract(detail, '$.source') = 'owner') OR (action = 'label.clear' AND actor = 'owner'))
+		ORDER BY id DESC LIMIT 1`, jid).Scan(&action)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return action == "label", err
+}
+
 // ClearLabel returns a JID to its default tier (owner only).
 func (s *Store) ClearLabel(ctx context.Context, jid, by string) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM labels WHERE jid = ?`, jid); err != nil {

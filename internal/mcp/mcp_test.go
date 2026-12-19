@@ -285,4 +285,26 @@ func TestPromote(t *testing.T) {
 	if err != nil || l == nil || l.Source != "agent" || l.SetBy != "promoter" || l.Tier != model.TierKnown {
 		t.Errorf("label after promote = %+v, %v", l, err)
 	}
+
+	// Demoting first replaces the owner's label with the agent's; promote must still refuse.
+	down := call{"demote", map[string]any{"jid": carol, "tier": "real", "reason": "test"}}
+	if _, err := h.st.ApplyTiers(ctx, []store.TierChange{{JID: carol, Label: &model.Label{Tier: model.TierKnown, Source: "owner", SetBy: "owner"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if out, isErr := run(t, on, down); isErr {
+		t.Fatalf("demote carol: %s", out)
+	}
+	if out, isErr := run(t, on, up(carol, "known")); !isErr || !strings.Contains(out, "owner set") {
+		t.Errorf("demote then promote over an owner label = %q", out)
+	}
+	// Once the owner sets it back to automatic, the agent may raise it again.
+	if _, err := h.st.ApplyTiers(ctx, []store.TierChange{{JID: carol}}); err != nil {
+		t.Fatal(err)
+	}
+	if out, isErr := run(t, on, down); isErr {
+		t.Fatalf("demote carol after clear: %s", out)
+	}
+	if out, isErr := run(t, on, up(carol, "known")); isErr {
+		t.Errorf("promote after the owner cleared the label: %s", out)
+	}
 }

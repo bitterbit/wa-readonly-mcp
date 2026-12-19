@@ -420,9 +420,9 @@ func newServer(d Deps) *sdk.Server {
 			if strings.TrimSpace(in.Reason) == "" {
 				return nil, errors.New("reason is required")
 			}
-			if l, err := d.Store.Label(ctx, in.JID); err != nil {
+			if owner, err := d.Store.OwnerLabeled(ctx, in.JID); err != nil {
 				return nil, err
-			} else if l != nil && l.Source == "owner" {
+			} else if owner {
 				return nil, errors.New("the owner set this tier; only the owner can change it, in the admin UI")
 			}
 			if err := trust.CanPromote(cur, target); err != nil {
