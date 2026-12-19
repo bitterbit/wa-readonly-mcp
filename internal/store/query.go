@@ -117,6 +117,34 @@ func (s *Store) DisplayName(ctx context.Context, jid string) (string, error) {
 	return name, nil
 }
 
+const keyNamesLookedUp = "business_names_looked_up"
+
+// NamelessChats lists the DMs, by phone JID, that have no name of any kind and at least one message
+// from this account, without its chat with itself. After NamesLookedUp it lists none.
+func (s *Store) NamelessChats(ctx context.Context, ownJID string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT c.jid FROM chats c LEFT JOIN contacts ct ON ct.jid = c.jid
+		WHERE c.jid LIKE '%@s.whatsapp.net' AND c.jid != ? AND c.name = ''
+		AND COALESCE(ct.saved_name || ct.push_name || ct.business_name, '') = ''
+		AND EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid = c.jid AND m.from_me = 1)
+		AND NOT EXISTS(SELECT 1 FROM kv WHERE key = ?)`, ownJID, keyNamesLookedUp)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var jid string
+		if err := rows.Scan(&jid); err != nil {
+			return nil, err
+		}
+		out = append(out, jid)
+	}
+	return out, rows.Err()
+}
+
+// NamesLookedUp records that the one business name lookup is done.
+func (s *Store) NamesLookedUp(ctx context.Context) error { return s.SetKV(ctx, keyNamesLookedUp, "1") }
+
 // ---- messages ----
 
 const msgCols = `id, chat_jid, wa_id, sender_jid, from_me, ts, kind, text, media, reply_to_wa, mentions_me, edited_at, deleted_at`

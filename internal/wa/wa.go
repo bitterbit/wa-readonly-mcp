@@ -45,6 +45,7 @@ type Client struct {
 
 	chatMu   sync.Mutex // serializes read-modify-write of chat rows
 	muteSync sync.Once
+	nameSync sync.Once
 }
 
 var _ model.WA = (*Client)(nil)
