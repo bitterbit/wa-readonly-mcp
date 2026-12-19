@@ -39,7 +39,7 @@ func (s *Store) CreateAgent(ctx context.Context, name string, minTier model.Tier
 		return a, "", err
 	}
 	a.ID, _ = res.LastInsertId()
-	return a, token, s.Audit(ctx, model.AuditEntry{Actor: "owner", Action: "agent.create", Target: name, Detail: mustJSON(a)})
+	return a, token, s.Audit(ctx, model.AuditEntry{Actor: model.ActorAdmin, Action: model.ActionAgentCreate, Target: name, Detail: mustJSON(a)})
 }
 
 const agentCols = `id, name, min_tier, excluded_chats, webhook_url, webhook_secret, created_at, revoked_at, can_promote`
@@ -97,7 +97,7 @@ func (s *Store) Agents(ctx context.Context) ([]model.Agent, error) {
 	return out, rows.Err()
 }
 
-// UpdateAgent saves MinTier, ExcludedChats, WebhookURL, WebhookSecret and CanPromote (owner only).
+// UpdateAgent saves MinTier, ExcludedChats, WebhookURL, WebhookSecret and CanPromote (admin only).
 func (s *Store) UpdateAgent(ctx context.Context, a model.Agent) error {
 	if a.ExcludedChats == nil {
 		a.ExcludedChats = []string{}
@@ -108,12 +108,12 @@ func (s *Store) UpdateAgent(ctx context.Context, a model.Agent) error {
 	if err != nil {
 		return err
 	}
-	return s.Audit(ctx, model.AuditEntry{Actor: "owner", Action: "agent.update", Target: a.Name, Detail: mustJSON(a)})
+	return s.Audit(ctx, model.AuditEntry{Actor: model.ActorAdmin, Action: model.ActionAgentUpdate, Target: a.Name, Detail: mustJSON(a)})
 }
 
 func (s *Store) RevokeAgent(ctx context.Context, id int64) error {
 	if _, err := s.db.ExecContext(ctx, `UPDATE agents SET revoked_at = ? WHERE id = ? AND revoked_at = 0`, time.Now().Unix(), id); err != nil {
 		return err
 	}
-	return s.Audit(ctx, model.AuditEntry{Actor: "owner", Action: "agent.revoke", Target: "", Detail: mustJSON(map[string]int64{"id": id})})
+	return s.Audit(ctx, model.AuditEntry{Actor: model.ActorAdmin, Action: model.ActionAgentRevoke, Target: "", Detail: mustJSON(map[string]int64{"id": id})})
 }

@@ -39,7 +39,7 @@ func signals(f model.Facts, now time.Time) []string {
 		default:
 			s = append(s, fmt.Sprintf("%d groups in common", f.CommonGroups))
 		}
-		if cc, own := callingCode(f.Phone), callingCode(f.OwnerPhone); cc != "" && own != "" && cc != own {
+		if cc, own := callingCode(f.Phone), callingCode(f.AdminPhone); cc != "" && own != "" && cc != own {
 			s = append(s, fmt.Sprintf("foreign country code +%s (yours: +%s)", cc, own))
 		}
 		if f.SavedName != "" && f.PushName != "" && !strings.EqualFold(strings.TrimSpace(f.PushName), strings.TrimSpace(f.SavedName)) {

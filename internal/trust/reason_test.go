@@ -31,7 +31,7 @@ func TestReasonAgreesWithDefaultTier(t *testing.T) {
 }
 
 func TestWarnings(t *testing.T) {
-	foreign := model.Facts{Phone: "447700900123", OwnerPhone: "15555550100"}
+	foreign := model.Facts{Phone: "447700900123", AdminPhone: "15555550100"}
 	tests := []struct {
 		name string
 		f    model.Facts
@@ -40,13 +40,13 @@ func TestWarnings(t *testing.T) {
 	}{
 		{"foreign at real", foreign, model.TierReal, "[Foreign number +44 (yours +1)]"},
 		{"foreign at unknown: expected, no warning", foreign, model.TierUnknown, "[]"},
-		{"foreign but saved", model.Facts{Phone: "447700900123", OwnerPhone: "15555550100", Saved: true}, model.TierKnown, "[]"},
+		{"foreign but saved", model.Facts{Phone: "447700900123", AdminPhone: "15555550100", Saved: true}, model.TierKnown, "[]"},
 		{"many groups at unknown", model.Facts{CommonGroups: 3}, model.TierUnknown, "[3 groups in common]"},
 		{"many groups at real", model.Facts{CommonGroups: 5}, model.TierReal, "[]"},
 		{"short link", model.Facts{FirstMessageText: "join bit.ly/example-not-real"}, model.TierUnknown, "[Short link in the first message]"},
 		{"plain link", model.Facts{FirstMessageText: "see https://example.com/x"}, model.TierUnknown, "[Link in the first message]"},
 		{"link at known", model.Facts{FirstMessageText: "see https://example.com/x"}, model.TierKnown, "[]"},
-		{"order", model.Facts{Phone: "447700900123", OwnerPhone: "15555550100", FirstMessageText: "bit.ly/x"}, model.TierReal,
+		{"order", model.Facts{Phone: "447700900123", AdminPhone: "15555550100", FirstMessageText: "bit.ly/x"}, model.TierReal,
 			"[Foreign number +44 (yours +1) Short link in the first message]"},
 		{"groups never warn", model.Facts{IsGroup: true, CommonGroups: 9}, model.TierSpam, "[]"},
 	}

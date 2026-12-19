@@ -2,7 +2,7 @@
 {{define "content"}}
 <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
   <h1 class="border-b border-slate-100 px-6 py-4 text-xl font-semibold">Health</h1>
-  <dl class="grid grid-cols-[12rem_1fr] gap-x-6 gap-y-2 px-6 py-5 text-sm">
+  <dl class="grid grid-cols-[8rem_1fr] gap-x-4 sm:grid-cols-[12rem_1fr] sm:gap-x-6 gap-y-2 px-6 py-5 text-sm">
     <dt class="text-slate-400">WhatsApp</dt>
     <dd>{{if .Status.Connected}}<span class="font-medium text-emerald-700">connected</span>{{else if .Status.NeedsQR}}<span class="font-medium text-amber-700">needs pairing</span> (<a href="/pair" class="underline underline-offset-2">pair</a>){{else}}<span class="font-medium text-amber-700">not connected</span>{{end}}</dd>
     <dt class="text-slate-400">Mode</dt><dd>{{.Status.Mode}}</dd>
@@ -14,7 +14,7 @@
     <dt class="text-slate-400">Last webhook sent</dt><dd>{{when .LastSent}}</dd>
     {{end}}
     {{with .HealthErr}}<dt class="text-slate-400">Webhooks</dt><dd class="text-rose-700">{{.}}</dd>{{end}}
-    <dt class="text-slate-400">Data folder</dt><dd><code class="font-mono text-xs">{{.DataDir}}</code></dd>
+    <dt class="text-slate-400">Data folder</dt><dd><code class="font-mono text-xs break-all">{{.DataDir}}</code></dd>
   </dl>
   <p class="mx-6 mb-6 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">wa.db is your WhatsApp session; anyone with it can act as you. Keep it in the data folder above, mode 0600, and never copy it elsewhere.</p>
 </div>

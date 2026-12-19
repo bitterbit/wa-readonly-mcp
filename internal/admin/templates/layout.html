@@ -9,10 +9,10 @@
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-800 antialiased">
 <header class="border-b border-slate-200 bg-white">
-  <div class="mx-auto flex h-12 max-w-5xl items-center gap-6 px-5 text-sm">
+  <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-1 px-5 py-2 text-sm sm:h-12 sm:py-0">
     <span class="font-semibold">wa-readonly-mcp</span>
     {{if not .Public}}
-    <nav class="flex gap-4">
+    <nav class="order-last flex w-full gap-4 overflow-x-auto sm:order-none sm:w-auto">
       <a href="/" class="{{if eq .Nav "health"}}font-medium text-slate-900{{else}}text-slate-500 hover:text-slate-900{{end}}">Health</a>
       <a href="/pair" class="{{if eq .Nav "pair"}}font-medium text-slate-900{{else}}text-slate-500 hover:text-slate-900{{end}}">Pair</a>
       <a href="/people" class="{{if eq .Nav "people"}}font-medium text-slate-900{{else}}text-slate-500 hover:text-slate-900{{end}}">People</a>
@@ -36,7 +36,7 @@
 {{define "pill"}}<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {{template "pillcls" .}}" title="{{.}}: {{meaning .}}">{{.}}</span>{{end}}
 {{define "flash"}}<p class="mb-4 rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">{{.}}</p>{{end}}
 {{define "error"}}<p class="mb-4 rounded-md bg-rose-50 px-3 py-1.5 text-sm text-rose-700">{{.}}</p>{{end}}
-{{define "saved"}}{{/* The flash after an owner tier change (.Batch), its undo (.Undone) or a refused undo. */}}
+{{define "saved"}}{{/* The flash after an admin tier change (.Batch), its undo (.Undone) or a refused undo. */}}
 {{if .Batch}}<form method="post" action="/people/undo" class="mb-4 flex items-center gap-3 rounded-md bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">
   <input type="hidden" name="batch" value="{{.Batch}}"><input type="hidden" name="back" value="{{.Back}}">
   Saved{{with .Same}} <span class="text-emerald-300">·</span> <span class="text-emerald-700">{{.}} already {{with $.SameTo}}{{.}}{{else}}there{{end}}, skipped</span>{{end}} <span class="text-emerald-300">·</span> <button class="cursor-pointer font-medium underline-offset-2 hover:underline">Undo</button>

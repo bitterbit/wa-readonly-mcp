@@ -22,7 +22,7 @@ type Lookup interface {
 	Facts(ctx context.Context, jid string) (model.Facts, error)
 }
 
-// DefaultTier applies the PLAN.md defaults. Never returns TierPriority (only the owner sets that).
+// DefaultTier applies the PLAN.md defaults. Never returns TierPriority (only the admin sets that).
 // Muted and archived don't change the tier; they only lower pings (internal/events).
 func DefaultTier(f model.Facts) model.Tier {
 	if f.IsGroup {
@@ -67,7 +67,7 @@ func (r Resolver) Tier(ctx context.Context, jid string) (model.Tier, error) {
 
 // MessageTier is the tier a message is shown at: the chat's tier, except that a sender
 // whose own tier is spam is spam everywhere (PLAN.md "In groups, the group's tier decides").
-// For FromMe messages the caller passes the owner's JID as the sender; the owner is never spam.
+// For FromMe messages the caller passes the admin's JID as the sender; the admin is never spam.
 func (r Resolver) MessageTier(ctx context.Context, chatJID, senderJID string) (model.Tier, error) {
 	t, err := r.Tier(ctx, chatJID)
 	if err != nil || senderJID == "" || senderJID == chatJID {
@@ -80,12 +80,12 @@ func (r Resolver) MessageTier(ctx context.Context, chatJID, senderJID string) (m
 	if st != model.TierSpam {
 		return t, nil
 	}
-	// A spam label on the owner (e.g. an agent demoting the owner's JID) is ignored.
+	// A spam label on the admin (e.g. an agent demoting the admin's JID) is ignored.
 	f, err := r.L.Facts(ctx, senderJID)
 	if err != nil {
 		return model.TierUnset, err
 	}
-	if f.Phone != "" && f.Phone == f.OwnerPhone {
+	if f.Phone != "" && f.Phone == f.AdminPhone {
 		return t, nil
 	}
 	return model.TierSpam, nil
@@ -101,7 +101,7 @@ func Visible(a model.Agent, chatJID string, chatTier model.Tier) bool {
 	return chatTier >= a.MinTier
 }
 
-var ErrDemote = errors.New("demote can only lower a tier; to raise one, use promote (if the owner allowed it) or ask the owner")
+var ErrDemote = errors.New("demote can only lower a tier; to raise one, use promote (if the admin allowed it) or ask the admin")
 
 // CanDemote checks an agent's demote request: target must be a real tier strictly below current.
 func CanDemote(current, target model.Tier) error {
@@ -111,13 +111,13 @@ func CanDemote(current, target model.Tier) error {
 	return nil
 }
 
-// MaxPromote is the highest tier an agent may raise anything to. Only the owner sets priority.
+// MaxPromote is the highest tier an agent may raise anything to. Only the admin sets priority.
 const MaxPromote = model.TierKnown
 
-var ErrPromote = errors.New("an agent can only raise a tier to real or known, and only above the current one; priority is set by the owner in the admin UI")
+var ErrPromote = errors.New("an agent can only raise a tier to real or known, and only above the current one; priority is set by the admin in the admin UI")
 
 // CanPromote checks an agent's promote request: target must be strictly above current and at most MaxPromote.
-// The caller also checks that the agent is allowed to promote and that the owner didn't set the current tier.
+// The caller also checks that the agent is allowed to promote and that the admin didn't set the current tier.
 func CanPromote(current, target model.Tier) error {
 	if target <= current || target > MaxPromote || target < model.TierUnknown {
 		return ErrPromote

@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS messages_chat_ts ON messages(chat_jid, ts);
 CREATE INDEX IF NOT EXISTS messages_sender ON messages(sender_jid, ts);
--- The owner's own messages: "replied" and 30-day counts for the People page, index-only.
+-- The admin's own messages: "replied" and 30-day counts for the People page, index-only.
 CREATE INDEX IF NOT EXISTS messages_chat_from_me ON messages(chat_jid, ts) WHERE from_me = 1;
 
 CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
@@ -77,11 +77,11 @@ CREATE TABLE IF NOT EXISTS events (
   at         INTEGER NOT NULL
 );
 
--- Explicit trust labels (owner or agent). No row = default tier.
+-- Explicit trust labels (admin or agent). No row = default tier.
 CREATE TABLE IF NOT EXISTS labels (
   jid    TEXT PRIMARY KEY,
   tier   TEXT NOT NULL,
-  source TEXT NOT NULL CHECK (source IN ('owner', 'agent')),
+  source TEXT NOT NULL CHECK (source IN ('admin', 'agent')),
   set_by TEXT NOT NULL,
   reason TEXT NOT NULL DEFAULT '',
   set_at INTEGER NOT NULL
@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS agents (
   webhook_secret TEXT NOT NULL DEFAULT '',
   created_at     INTEGER NOT NULL,
   revoked_at     INTEGER NOT NULL DEFAULT 0,
-  can_promote    INTEGER NOT NULL DEFAULT 0  -- owner opt-in: may raise tiers up to known (MCP promote)
+  can_promote    INTEGER NOT NULL DEFAULT 0  -- admin opt-in: may raise tiers up to known (MCP promote)
 );
 
 -- Webhook delivery state, owned by internal/events.

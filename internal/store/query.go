@@ -246,11 +246,11 @@ func (s *Store) LatestSeq(ctx context.Context) (int64, error) {
 // Facts gathers what trust needs about a chat or person. Works for unknown JIDs (zero facts).
 func (s *Store) Facts(ctx context.Context, jid string) (model.Facts, error) {
 	f := model.Facts{JID: jid, IsGroup: isGroupJID(jid)}
-	owner, err := s.Owner(ctx)
+	admin, err := s.Admin(ctx)
 	if err != nil {
 		return f, err
 	}
-	f.OwnerPhone = phoneOf(owner)
+	f.AdminPhone = phoneOf(admin)
 	var cbm, mu, ar int
 	var firstSeen int64
 	err = s.db.QueryRowContext(ctx, `SELECT created_by_me, muted, archived, first_seen FROM chats WHERE jid = ?`, jid).Scan(&cbm, &mu, &ar, &firstSeen)
@@ -329,7 +329,7 @@ func (s *Store) Labels(ctx context.Context) ([]model.Label, error) {
 }
 
 // SetLabel writes a label and its audit entry. It does no policy checks:
-// callers (trust.CanDemote for agents, the admin UI for the owner) decide what is allowed.
+// callers (trust.CanDemote for agents, the admin UI for the admin) decide what is allowed.
 func (s *Store) SetLabel(ctx context.Context, l model.Label) error {
 	if l.SetAt.IsZero() {
 		l.SetAt = time.Now()
@@ -341,15 +341,15 @@ func (s *Store) SetLabel(ctx context.Context, l model.Label) error {
 	if err != nil {
 		return err
 	}
-	return s.Audit(ctx, model.AuditEntry{Actor: l.SetBy, Action: "label", Target: l.JID, Detail: mustJSON(l)})
+	return s.Audit(ctx, model.AuditEntry{Actor: l.SetBy, Action: model.ActionLabel, Target: l.JID, Detail: mustJSON(l)})
 }
 
-// ClearLabel returns a JID to its default tier (owner only).
+// ClearLabel returns a JID to its default tier (admin only).
 func (s *Store) ClearLabel(ctx context.Context, jid, by string) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM labels WHERE jid = ?`, jid); err != nil {
 		return err
 	}
-	return s.Audit(ctx, model.AuditEntry{Actor: by, Action: "label.clear", Target: jid})
+	return s.Audit(ctx, model.AuditEntry{Actor: by, Action: model.ActionLabelClear, Target: jid})
 }
 
 func (s *Store) AddNote(ctx context.Context, n model.Note) error {
@@ -359,7 +359,7 @@ func (s *Store) AddNote(ctx context.Context, n model.Note) error {
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO notes(jid, text, by, at) VALUES(?, ?, ?, ?)`, n.JID, n.Text, n.By, n.At.Unix()); err != nil {
 		return err
 	}
-	return s.Audit(ctx, model.AuditEntry{Actor: n.By, Action: "note", Target: n.JID, Detail: mustJSON(n)})
+	return s.Audit(ctx, model.AuditEntry{Actor: n.By, Action: model.ActionNote, Target: n.JID, Detail: mustJSON(n)})
 }
 
 func (s *Store) Notes(ctx context.Context, jid string) ([]model.Note, error) {
