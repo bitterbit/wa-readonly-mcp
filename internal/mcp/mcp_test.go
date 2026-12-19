@@ -18,9 +18,9 @@ import (
 
 // Fixture chats (fixtures/synthetic.json) and the tier trust gives them.
 const (
-	friends  = "120363000000000001@g.us"     // priority (owner label)
+	friends  = "120363000000000001@g.us"     // priority (admin label)
 	carol    = "15555550103@s.whatsapp.net"  // known (saved contact)
-	building = "120363000000000002@g.us"     // real (owner posted)
+	building = "120363000000000002@g.us"     // real (admin posted)
 	frank    = "447700900123@s.whatsapp.net" // unknown (never replied, not saved)
 	spamDM   = "447700900666@s.whatsapp.net" // spam (label)
 	vip      = "120363000000000003@g.us"     // unknown (stranger's group)
@@ -41,8 +41,8 @@ func newHarness(t *testing.T) *harness {
 	if err := replay.LoadFile(ctx, "../../fixtures/synthetic.json", st, st); err != nil {
 		t.Fatal(err)
 	}
-	owner, _ := st.Owner(ctx)
-	srv := httptest.NewServer(mcp.Handler(mcp.Deps{Store: st, WA: replay.WA{Owner: owner, Version: "test"}, Version: "test"}))
+	admin, _ := st.Admin(ctx)
+	srv := httptest.NewServer(mcp.Handler(mcp.Deps{Store: st, WA: replay.WA{Admin: admin, Version: "test"}, Version: "test"}))
 	t.Cleanup(func() { srv.Close(); st.Close() })
 	return &harness{st: st, srv: srv}
 }
@@ -227,13 +227,13 @@ func TestAuth(t *testing.T) {
 	}
 }
 
-// Promotions: opt-in per agent, capped at known, never over an owner's label; hidden people are
+// Promotions: opt-in per agent, capped at known, never over an admin's label; hidden people are
 // findable by saved name or number only, never by the name a stranger set.
 func TestPromote(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	up := func(jid, tier string) call {
-		return call{"promote", map[string]any{"jid": jid, "tier": tier, "reason": "owner asked in chat"}}
+		return call{"promote", map[string]any{"jid": jid, "tier": tier, "reason": "admin asked in chat"}}
 	}
 
 	off := h.session(t, "no-promote", model.TierKnown)
@@ -268,11 +268,11 @@ func TestPromote(t *testing.T) {
 	if out, isErr := run(t, on, up(frank, "inner")); !isErr { // the old name still parses, and is still refused
 		t.Errorf("promote to inner (old name) allowed: %s", out)
 	}
-	if err := h.st.SetLabel(ctx, model.Label{JID: building, Tier: model.TierUnknown, Source: "owner", SetBy: "owner"}); err != nil {
+	if err := h.st.SetLabel(ctx, model.Label{JID: building, Tier: model.TierUnknown, Source: "admin", SetBy: "admin"}); err != nil {
 		t.Fatal(err)
 	}
-	if out, isErr := run(t, on, up(building, "known")); !isErr || !strings.Contains(out, "owner set") {
-		t.Errorf("promote over an owner label = %q", out)
+	if out, isErr := run(t, on, up(building, "known")); !isErr || !strings.Contains(out, "admin set") {
+		t.Errorf("promote over an admin label = %q", out)
 	}
 
 	if out, isErr := run(t, on, up(frank, "known")); isErr {

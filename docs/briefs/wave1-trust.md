@@ -14,13 +14,13 @@ You implement `internal/trust`: tier defaults, signals, the visibility rule, the
 ## What to build (replace the STUB bodies; keep the signatures)
 
 **`DefaultTier(f Facts) Tier`**, from PLAN.md, deterministic, no LLM:
-- person: saved in the address book → `known`; not saved but the owner replied → `real`; otherwise → `unknown`
-- group: created by the owner or the owner posted in it → `real`; otherwise → `unknown`
+- person: saved in the address book → `known`; not saved but the admin replied → `real`; otherwise → `unknown`
+- group: created by the admin or the admin posted in it → `real`; otherwise → `unknown`
 - never returns `inner` or `spam`. Muted or archived doesn't change the tier (it only lowers pings; that's the events package).
 
-**`Signals(f Facts) []string`**: short, plain facts the agent can reason with, e.g. `not in contacts`, `you never replied`, `you replied before`, `3 groups in common`, `first seen 2 days ago`, `foreign country code +44 (yours: +1)`, `first message has a link`, `first message uses a URL shortener`, `name differs from saved name`. Country codes: derive them from `Phone` and `OwnerPhone` (E.164 digits) with a small embedded table of ITU calling-code prefixes (prefix-free, 1–3 digits). Empty phone (e.g. @lid) → no country signal. Only facts; no scores.
+**`Signals(f Facts) []string`**: short, plain facts the agent can reason with, e.g. `not in contacts`, `you never replied`, `you replied before`, `3 groups in common`, `first seen 2 days ago`, `foreign country code +44 (yours: +1)`, `first message has a link`, `first message uses a URL shortener`, `name differs from saved name`. Country codes: derive them from `Phone` and `AdminPhone` (E.164 digits) with a small embedded table of ITU calling-code prefixes (prefix-free, 1–3 digits). Empty phone (e.g. @lid) → no country signal. Only facts; no scores.
 
-**`Resolver.MessageTier(chat, sender)`**: the chat's tier, except a sender whose own tier is `spam` makes the message `spam` (even inside an `inner` group). `FromMe` messages: the caller passes the owner's JID as the sender; the owner is never spam.
+**`Resolver.MessageTier(chat, sender)`**: the chat's tier, except a sender whose own tier is `spam` makes the message `spam` (even inside an `inner` group). `FromMe` messages: the caller passes the admin's JID as the sender; the admin is never spam.
 
 **`Visible(agent, chatJID, chatTier)`**: false if the chat is in `ExcludedChats`; else `chatTier >= agent.MinTier`. So `spam` chats are visible only to an agent whose MinTier is `spam`, and then only as metadata (Render enforces that).
 

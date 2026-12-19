@@ -8,7 +8,7 @@ import (
 )
 
 // Reason keys name the rule that set a chat's automatic tier. Labels have their own keys,
-// ReasonOwner and ReasonAgent, which the caller uses instead when a label exists.
+// ReasonAdmin and ReasonAgent, which the caller uses instead when a label exists.
 const (
 	ReasonSaved        = "dm.saved"      // known
 	ReasonReplied      = "dm.replied"    // real
@@ -16,7 +16,7 @@ const (
 	ReasonGroupCreated = "group.created" // real
 	ReasonGroupPosted  = "group.posted"  // real
 	ReasonGroupNone    = "group.none"    // unknown
-	ReasonOwner        = "owner"
+	ReasonAdmin        = "admin"
 	ReasonAgent        = "agent"
 )
 
@@ -41,7 +41,7 @@ func Reason(f model.Facts) string {
 	return ReasonNone
 }
 
-// Warnings are the owner-facing cautions for a chat at tier t, most important first:
+// Warnings are the admin-facing cautions for a chat at tier t, most important first:
 // a foreign unsaved number at real or above, a name that differs from the saved one at known
 // or above, many groups in common at unknown or below, and (when f carries it) a link in the
 // first message at real or below. f.CommonGroups and f.FirstMessageText count only if set.
@@ -50,7 +50,7 @@ func Warnings(f model.Facts, t model.Tier) []string {
 		return nil
 	}
 	var w []string
-	if cc, own := callingCode(f.Phone), callingCode(f.OwnerPhone); !f.Saved && t >= model.TierReal && cc != "" && own != "" && cc != own {
+	if cc, own := callingCode(f.Phone), callingCode(f.AdminPhone); !f.Saved && t >= model.TierReal && cc != "" && own != "" && cc != own {
 		w = append(w, fmt.Sprintf("Foreign number +%s (yours +%s)", cc, own))
 	}
 	if t >= model.TierKnown && namesDiffer(f.SavedName, f.PushName) {

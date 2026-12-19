@@ -15,8 +15,8 @@ import (
 
 // Fictional values only (+1 202-555-01xx).
 var (
-	owner    = types.NewJID("12025550100", types.DefaultUserServer)
-	ownerLID = types.NewJID("900000000000100", types.HiddenUserServer)
+	admin    = types.NewJID("12025550100", types.DefaultUserServer)
+	adminLID = types.NewJID("900000000000100", types.HiddenUserServer)
 	alice    = types.NewJID("12025550101", types.DefaultUserServer)
 	group    = types.NewJID("120363000000000001", types.GroupServer)
 	at       = time.Date(2026, 3, 1, 9, 30, 0, 0, time.UTC)
@@ -79,11 +79,11 @@ func TestToModel(t *testing.T) {
 			},
 		},
 		{
-			name: "reply to the owner with an @lid mention of the owner",
+			name: "reply to the admin with an @lid mention of the admin",
 			evt: event(group, alice, "M4", &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{
 				Text: ptr("@you agreed"),
-				ContextInfo: &waE2E.ContextInfo{StanzaID: ptr("M0"), Participant: ptr(owner.String()),
-					MentionedJID: []string{ownerLID.String()}},
+				ContextInfo: &waE2E.ContextInfo{StanzaID: ptr("M0"), Participant: ptr(admin.String()),
+					MentionedJID: []string{adminLID.String()}},
 			}}),
 			op: opAdd,
 			want: func(m model.Message) model.Message {
@@ -124,7 +124,7 @@ func TestToModel(t *testing.T) {
 			op:   opSkip,
 		},
 	}
-	isMe := ownerMatcher(owner, ownerLID)
+	isMe := adminMatcher(admin, adminLID)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			gotOp, got := toModel(tt.evt, isMe)

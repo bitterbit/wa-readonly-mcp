@@ -12,12 +12,12 @@ import (
 
 // All data here is made up: 555-01xx numbers and example names.
 const (
-	owner    = "15555550100@s.whatsapp.net"
+	admin    = "15555550100@s.whatsapp.net"
 	saved    = "15555550101@s.whatsapp.net"  // saved, active: known
-	replied  = "15555550102@s.whatsapp.net"  // not saved, owner replied, active: real
+	replied  = "15555550102@s.whatsapp.net"  // not saved, admin replied, active: real
 	stranger = "447700900123@s.whatsapp.net" // not saved, never replied, active: unknown
 	oldDM    = "15555550104@s.whatsapp.net"  // saved, last active 60 days ago
-	myGroup  = "120363000000000001@g.us"     // created by owner, priority label
+	myGroup  = "120363000000000001@g.us"     // created by admin, priority label
 	otherGrp = "120363000000000002@g.us"     // never posted: unknown
 )
 
@@ -36,14 +36,14 @@ func testStore(t *testing.T) (*Store, time.Time) {
 			t.Fatal(err)
 		}
 	}
-	must(st.SetOwner(ctx, owner))
+	must(st.SetAdmin(ctx, admin))
 	must(st.UpsertContact(ctx, model.Contact{JID: saved, SavedName: "Alice Example", PushName: "Alice"}))
 	must(st.UpsertContact(ctx, model.Contact{JID: oldDM, SavedName: "Dana Old"}))
 	must(st.UpsertContact(ctx, model.Contact{JID: stranger, PushName: "Frank"}))
 	must(st.UpsertChat(ctx, model.Chat{JID: myGroup, Name: "Friends", IsGroup: true, CreatedByMe: true}))
 	must(st.UpsertChat(ctx, model.Chat{JID: otherGrp, Name: "Building 12", IsGroup: true}))
-	must(st.SetGroupMembers(ctx, myGroup, []string{owner, saved, replied}))
-	must(st.SetGroupMembers(ctx, otherGrp, []string{owner, saved, stranger, oldDM}))
+	must(st.SetGroupMembers(ctx, myGroup, []string{admin, saved, replied}))
+	must(st.SetGroupMembers(ctx, otherGrp, []string{admin, saved, stranger, oldDM}))
 	n := 0
 	msg := func(chat, sender string, fromMe bool, ago time.Duration) {
 		t.Helper()
@@ -54,13 +54,13 @@ func testStore(t *testing.T) (*Store, time.Time) {
 	msg(otherGrp, stranger, false, 6*time.Hour)
 	msg(saved, saved, false, 5*time.Hour)
 	msg(replied, replied, false, 4*time.Hour)
-	msg(replied, owner, true, 4*time.Hour)
-	msg(replied, owner, true, 3*time.Hour)
+	msg(replied, admin, true, 4*time.Hour)
+	msg(replied, admin, true, 3*time.Hour)
 	msg(myGroup, saved, false, 3*time.Hour)
 	msg(stranger, stranger, false, 2*time.Hour)
 	msg(oldDM, oldDM, false, 60*24*time.Hour)
-	msg(oldDM, owner, true, 60*24*time.Hour)
-	must(st.SetLabel(ctx, model.Label{JID: myGroup, Tier: model.TierPriority, Source: "owner", SetBy: "owner", Reason: "close friends"}))
+	msg(oldDM, admin, true, 60*24*time.Hour)
+	must(st.SetLabel(ctx, model.Label{JID: myGroup, Tier: model.TierPriority, Source: "admin", SetBy: "admin", Reason: "close friends"}))
 	return st, now
 }
 
@@ -178,11 +178,11 @@ func TestPeopleListWhy(t *testing.T) {
 	for _, r := range p.Rows {
 		why[r.JID()] = r.Why
 	}
-	want := map[string]string{saved: "dm.saved", replied: "dm.replied", oldDM: "dm.saved", stranger: "agent", myGroup: "owner", otherGrp: "group.none"}
+	want := map[string]string{saved: "dm.saved", replied: "dm.replied", oldDM: "dm.saved", stranger: "agent", myGroup: "admin", otherGrp: "group.none"}
 	if fmt.Sprint(why) != fmt.Sprint(want) {
 		t.Fatalf("why = %v, want %v", why, want)
 	}
-	for key, n := range map[string]int{"dm.saved": 2, "agent": 1, "owner": 1, "group.none": 1, "dm.none": 0} {
+	for key, n := range map[string]int{"dm.saved": 2, "agent": 1, "admin": 1, "group.none": 1, "dm.none": 0} {
 		got, err := st.PeopleList(ctx, PeopleQuery{Tab: "all", Why: key, Now: now})
 		if err != nil {
 			t.Fatal(err)
@@ -196,8 +196,8 @@ func TestPeopleListWhy(t *testing.T) {
 func TestPrioritySuggestions(t *testing.T) {
 	st, now := testStore(t)
 	ctx := context.Background()
-	// saved (known) gets one message from the owner; replied (real) has two. oldDM is inactive.
-	if err := st.AddMessage(ctx, model.Message{ChatJID: saved, WAID: "S1", SenderJID: owner, FromMe: true, Time: now.Add(-time.Hour), Kind: model.KindText}); err != nil {
+	// saved (known) gets one message from the admin; replied (real) has two. oldDM is inactive.
+	if err := st.AddMessage(ctx, model.Message{ChatJID: saved, WAID: "S1", SenderJID: admin, FromMe: true, Time: now.Add(-time.Hour), Kind: model.KindText}); err != nil {
 		t.Fatal(err)
 	}
 	p, err := st.PeopleList(ctx, PeopleQuery{Tier: model.TierPriority, Now: now})
@@ -235,19 +235,19 @@ func TestApplyTiersAndUndo(t *testing.T) {
 		return l.Tier.String() + "/" + l.SetBy
 	}
 
-	byOwner := func(t model.Tier) *model.Label {
-		return &model.Label{Tier: t, Source: "owner", SetBy: "owner", Reason: "checked"}
+	byAdmin := func(t model.Tier) *model.Label {
+		return &model.Label{Tier: t, Source: "admin", SetBy: "admin", Reason: "checked"}
 	}
 	batch, err := st.ApplyTiers(ctx, []TierChange{
-		{JID: saved, Label: byOwner(model.TierPriority)}, // automatic known -> priority
+		{JID: saved, Label: byAdmin(model.TierPriority)}, // automatic known -> priority
 		{JID: stranger, Label: nil},                      // agent spam -> automatic
-		{JID: myGroup, Label: byOwner(model.TierReal)},   // owner priority -> real
-		{JID: saved, Label: byOwner(model.TierSpam)},     // repeated: ignored
+		{JID: myGroup, Label: byAdmin(model.TierReal)},   // admin priority -> real
+		{JID: saved, Label: byAdmin(model.TierSpam)},     // repeated: ignored
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "priority/owner auto real/owner" {
+	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "priority/admin auto real/admin" {
 		t.Fatalf("after apply: %s", got)
 	}
 
@@ -268,7 +268,7 @@ func TestApplyTiersAndUndo(t *testing.T) {
 		}
 		prev[e.Target] = e.Action + " from " + p
 	}
-	want := map[string]string{saved: "label from known", stranger: "label.clear from spam/test-agent", myGroup: "label from priority/owner"}
+	want := map[string]string{saved: "label from known", stranger: "label.clear from spam/test-agent", myGroup: "label from priority/admin"}
 	if fmt.Sprint(prev) != fmt.Sprint(want) {
 		t.Fatalf("prev = %v, want %v", prev, want)
 	}
@@ -278,7 +278,7 @@ func TestApplyTiersAndUndo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "auto spam/test-agent priority/owner" {
+	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "auto spam/test-agent priority/admin" {
 		t.Fatalf("after undo: %s", got)
 	}
 	if l, _ := st.Label(ctx, stranger); l.Reason != agentLabel.Reason || l.Source != "agent" {
@@ -291,12 +291,12 @@ func TestApplyTiersAndUndo(t *testing.T) {
 	if _, err := st.UndoBatch(ctx, undo); err != nil {
 		t.Fatalf("undo the undo: %v", err)
 	}
-	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "priority/owner auto real/owner" {
+	if got := tierOf(saved) + " " + tierOf(stranger) + " " + tierOf(myGroup); got != "priority/admin auto real/admin" {
 		t.Fatalf("after redo: %s", got)
 	}
 
 	// A chat changed since (here by an agent): undo refuses and changes nothing.
-	b2, err := st.ApplyTiers(ctx, []TierChange{{JID: replied, Label: byOwner(model.TierKnown)}, {JID: otherGrp, Label: byOwner(model.TierSpam)}})
+	b2, err := st.ApplyTiers(ctx, []TierChange{{JID: replied, Label: byAdmin(model.TierKnown)}, {JID: otherGrp, Label: byAdmin(model.TierSpam)}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func TestApplyTiersAndUndo(t *testing.T) {
 	if _, err := st.UndoBatch(ctx, b2); !errors.Is(err, ErrChanged) {
 		t.Fatalf("undo after a change: %v, want ErrChanged", err)
 	}
-	if got := tierOf(replied) + " " + tierOf(otherGrp); got != "known/owner unknown/test-agent" {
+	if got := tierOf(replied) + " " + tierOf(otherGrp); got != "known/admin unknown/test-agent" {
 		t.Fatalf("a refused undo changed something: %s", got)
 	}
 	if _, err := st.UndoBatch(ctx, "nope"); !errors.Is(err, ErrNoBatch) {
@@ -352,7 +352,7 @@ func TestInnerRenamedToPriority(t *testing.T) {
 	}
 	defer st.Close()
 	// Rows written before the rename.
-	if _, err := st.db.Exec(`INSERT INTO labels(jid, tier, source, set_by, reason, set_at) VALUES('120363000000000009@g.us', 'inner', 'owner', 'owner', '', 0)`); err != nil {
+	if _, err := st.db.Exec(`INSERT INTO labels(jid, tier, source, set_by, reason, set_at) VALUES('120363000000000009@g.us', 'inner', 'admin', 'admin', '', 0)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.db.Exec(`UPDATE agents SET min_tier = 'inner'`); err != nil {

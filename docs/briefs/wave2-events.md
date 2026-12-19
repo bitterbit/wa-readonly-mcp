@@ -36,7 +36,7 @@ Applied per agent with a webhook URL and secret that isn't revoked. Each outbox 
 | `spam`, or a spam sender | never |
 
 - A muted or archived chat drops one class: immediate becomes batched, and batched becomes digest.
-- These never ping on their own: the owner's own messages (`FromMe`), edits, deletes, and chats the agent can't see (`trust.Visible`). Mark them handled without sending.
+- These never ping on their own: the admin's own messages (`FromMe`), edits, deletes, and chats the agent can't see (`trust.Visible`). Mark them handled without sending.
 - One delivery may carry several chats. Merge whatever is due for an agent into one POST.
 
 ## Delivery

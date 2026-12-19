@@ -13,7 +13,7 @@ import (
 	"github.com/bitterbit/wa-readonly-mcp/internal/trust"
 )
 
-// Owner tier changes from the admin UI go through ApplyTiers, so each one can be undone exactly:
+// Admin tier changes from the admin UI go through ApplyTiers, so each one can be undone exactly:
 // every audit row carries the batch id and the chat's previous state ("prev").
 
 // TierChange sets one chat's label. A nil Label means back to automatic (the label is removed).
@@ -31,7 +31,7 @@ type TierPrev struct {
 	Label *model.Label `json:"label"`
 }
 
-// TierAudit is the detail of an owner "label" or "label.clear" audit row. Label is nil for a clear.
+// TierAudit is the detail of an admin "label" or "label.clear" audit row. Label is nil for a clear.
 // Agent "label" rows (SetLabel) have the label's fields only: no batch, no prev.
 type TierAudit struct {
 	*model.Label
@@ -53,11 +53,11 @@ func ParseTierAudit(detail json.RawMessage) (TierAudit, error) {
 // ErrChanged is UndoBatch's refusal: a chat in the batch changed after it, so nothing was undone.
 var ErrChanged = errors.New("a chat in this change was changed again since; nothing was undone")
 
-// ErrNoBatch means UndoBatch found no owner tier change with that batch id.
+// ErrNoBatch means UndoBatch found no admin tier change with that batch id.
 var ErrNoBatch = errors.New("no such change")
 
-// ApplyTiers applies owner tier changes in one transaction and returns their batch id.
-// Repeated JIDs keep their first change. Owner labels get SetAt now if it's zero.
+// ApplyTiers applies admin tier changes in one transaction and returns their batch id.
+// Repeated JIDs keep their first change. Admin labels get SetAt now if it's zero.
 func (s *Store) ApplyTiers(ctx context.Context, changes []TierChange) (string, error) {
 	seen := map[string]bool{}
 	var todo []TierChange
@@ -101,12 +101,12 @@ func (s *Store) ApplyTiers(ctx context.Context, changes []TierChange) (string, e
 		if cur != nil {
 			prev.Tier = cur.Tier
 		}
-		e := model.AuditEntry{At: now, Actor: "owner", Target: c.JID}
+		e := model.AuditEntry{At: now, Actor: model.ActorAdmin, Target: c.JID}
 		if c.Label == nil {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM labels WHERE jid = ?`, c.JID); err != nil {
 				return "", err
 			}
-			e.Action, e.Detail = "label.clear", mustJSON(TierAudit{Batch: batch, Prev: prev})
+			e.Action, e.Detail = model.ActionLabelClear, mustJSON(TierAudit{Batch: batch, Prev: prev})
 		} else {
 			l := *c.Label
 			l.JID = c.JID
@@ -120,7 +120,7 @@ func (s *Store) ApplyTiers(ctx context.Context, changes []TierChange) (string, e
 				l.JID, l.Tier.String(), l.Source, l.SetBy, l.Reason, l.SetAt.Unix()); err != nil {
 				return "", err
 			}
-			e.Action, e.Detail = "label", mustJSON(TierAudit{Label: &l, Batch: batch, Prev: prev})
+			e.Action, e.Detail = model.ActionLabel, mustJSON(TierAudit{Label: &l, Batch: batch, Prev: prev})
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO audit(at, actor, action, target, detail) VALUES(?, ?, ?, ?, ?)`,
 			e.At.Unix(), e.Actor, e.Action, e.Target, string(e.Detail)); err != nil {
@@ -137,8 +137,8 @@ func (s *Store) UndoBatch(ctx context.Context, batch string) (string, error) {
 		return "", ErrNoBatch
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT action, target, detail FROM audit
-		WHERE actor = 'owner' AND action IN ('label', 'label.clear') AND json_extract(detail, '$.batch') = ?
-		ORDER BY id`, batch)
+		WHERE actor = ? AND action IN (?, ?) AND json_extract(detail, '$.batch') = ?
+		ORDER BY id`, model.ActorAdmin, model.ActionLabel, model.ActionLabelClear, batch)
 	if err != nil {
 		return "", err
 	}
@@ -155,7 +155,7 @@ func (s *Store) UndoBatch(ctx context.Context, batch string) (string, error) {
 			return "", errors.Join(ErrNoBatch, err)
 		}
 		c := TierChange{JID: target, Label: a.Prev.Label, check: true}
-		if action == "label" {
+		if action == model.ActionLabel {
 			c.want = a.Label
 		}
 		changes = append(changes, c)

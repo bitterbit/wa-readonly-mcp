@@ -1,6 +1,6 @@
 # Brief: admin (wave 2)
 
-You implement `internal/admin`, the owner's small local web UI on `:8081`. It is never exposed through the tunnel. It's how the owner pairs, sees health, sets trust tiers in either direction, manages agents and webhooks, and reads the audit log.
+You implement `internal/admin`, the admin's small local web UI on `:8081`. It is never exposed through the tunnel. It's how the admin pairs, sees health, sets trust tiers in either direction, manages agents and webhooks, and reads the audit log.
 
 ## You own
 
@@ -39,7 +39,7 @@ Server-rendered `html/template` pages, embedded with `embed`, one small CSS file
 - **People and groups.**
   - Chats, most recent first, filterable by tier.
   - Each row shows: name, JID, effective tier, whether it's the default or a label (and who set it, and why), signals, and agent notes.
-  - Set the tier to anything (`SetLabel`, source "owner", set_by "owner"), or reset to default (`ClearLabel`).
+  - Set the tier to anything (`SetLabel`, source "admin", set_by "admin"), or reset to default (`ClearLabel`).
   - A search box over contacts.
   - Contacts that aren't chats (people seen only in groups) are reachable via search.
 - **Agents.**
@@ -63,7 +63,7 @@ All names and message-derived text are untrusted. Rely on `html/template` escapi
    - promoting the Building group to `known` and then resetting it works
    - creating an agent shows a token
 
-   Kill the server afterwards. The owner does the visual run-through.
+   Kill the server afterwards. The admin does the visual run-through.
 
 ## Done
 

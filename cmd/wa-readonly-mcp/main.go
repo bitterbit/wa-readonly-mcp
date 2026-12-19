@@ -101,8 +101,8 @@ func serve(args []string) error {
 		if err := replay.LoadFile(ctx, *replayPath, st, st); err != nil {
 			return fmt.Errorf("replay: %w", err)
 		}
-		owner, _ := st.Owner(ctx)
-		waSide = replay.WA{Owner: owner, Version: version}
+		admin, _ := st.Admin(ctx)
+		waSide = replay.WA{Admin: admin, Version: version}
 		slog.Info("replay mode: fixtures loaded", "file", *replayPath, "db", filepath.Join(*dataDir, "replay.db"))
 	} else {
 		if st, err = openStore(*dataDir, false); err != nil {

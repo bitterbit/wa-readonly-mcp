@@ -67,7 +67,7 @@ func TestFixturesLoad(t *testing.T) {
 	}
 
 	carol, _ := st.Facts(ctx, "15555550103@s.whatsapp.net")
-	if !carol.Saved || !carol.Replied || carol.Phone != "15555550103" || carol.OwnerPhone != "15555550100" {
+	if !carol.Saved || !carol.Replied || carol.Phone != "15555550103" || carol.AdminPhone != "15555550100" {
 		t.Errorf("carol facts = %+v", carol)
 	}
 	frank, _ := st.Facts(ctx, "447700900123@s.whatsapp.net")
