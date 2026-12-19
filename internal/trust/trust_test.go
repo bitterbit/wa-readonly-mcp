@@ -54,6 +54,28 @@ func TestCanDemote(t *testing.T) {
 	}
 }
 
+func TestCanPromote(t *testing.T) {
+	tests := []struct {
+		current, target model.Tier
+		ok              bool
+	}{
+		{model.TierUnknown, model.TierReal, true},
+		{model.TierUnknown, model.TierPriority, true},
+		{model.TierKnown, model.TierPriority, true},
+		{model.TierSpam, model.TierKnown, true},
+		{model.TierKnown, model.TierKnown, false},
+		{model.TierPriority, model.TierKnown, false},
+		{model.TierReal, model.TierSpam, false},
+		{model.TierUnknown, model.TierUnset, false},
+	}
+	for _, tt := range tests {
+		err := CanPromote(tt.current, tt.target)
+		if (err == nil) != tt.ok {
+			t.Errorf("CanPromote(%v, %v) = %v, want ok=%v", tt.current, tt.target, err, tt.ok)
+		}
+	}
+}
+
 type fixtureMsg struct {
 	Op, ID, Chat, Sender, Text string
 }

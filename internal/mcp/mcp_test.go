@@ -227,8 +227,9 @@ func TestAuth(t *testing.T) {
 	}
 }
 
-// Promotions: opt-in per agent, capped at known, never over an owner's label; hidden people are
-// findable by saved name or number only, never by the name a stranger set.
+// Promotions: opt-in per agent, up to priority, never over an owner's label; hidden people are
+// findable by saved name or number only, never by the name a stranger set; hidden groups by their
+// name or by a matched member, never with their messages.
 func TestPromote(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
@@ -262,11 +263,62 @@ func TestPromote(t *testing.T) {
 		t.Errorf("hidden contact matched by its push name: %s", out)
 	}
 
-	if out, isErr := run(t, on, up(frank, "priority")); !isErr {
-		t.Errorf("promote to priority allowed: %s", out)
+	// Hidden groups: by name, and through a member the search matched. JID, name and tier only.
+	search := func(cs *sdk.ClientSession, q string) string {
+		out, _ := run(t, cs, call{"search_contacts", map[string]any{"query": q}})
+		return out
 	}
-	if out, isErr := run(t, on, up(frank, "inner")); !isErr { // the old name still parses, and is still refused
-		t.Errorf("promote to inner (old name) allowed: %s", out)
+	if out := search(on, "Building 12"); !strings.Contains(out, building) || !strings.Contains(out, `"hidden":true`) ||
+		!strings.Contains(out, `"is_group":true`) || strings.Contains(out, "ladder") {
+		t.Errorf("hidden group by name = %s; want building, hidden, a group, no messages", out)
+	}
+	if out := search(on, "Alice"); !strings.Contains(out, building) || !strings.Contains(out, `"shared_with":"15555550101@s.whatsapp.net"`) {
+		t.Errorf("hidden group through a member = %s; want building shared with Alice", out)
+	}
+	if out := search(on, "Friends"); !strings.Contains(out, friends) || strings.Contains(out, `"hidden"`) {
+		t.Errorf("visible group by name = %s; want friends, not hidden", out)
+	}
+	for _, q := range []string{"Building 12", "Alice"} {
+		if out := search(off, q); strings.Contains(out, building) {
+			t.Errorf("hidden group listed to an agent without promote (%q): %s", q, out)
+		}
+	}
+	a.ExcludedChats = []string{building}
+	if err := h.st.UpdateAgent(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	if out := search(on, "Building 12"); strings.Contains(out, building) {
+		t.Errorf("excluded group listed: %s", out)
+	}
+	if out, isErr := run(t, on, up(building, "known")); !isErr {
+		t.Errorf("promote of an excluded group allowed: %s", out)
+	}
+	a.ExcludedChats = nil
+	if err := h.st.UpdateAgent(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.st.SetLabel(ctx, model.Label{JID: vip, Tier: model.TierSpam, Source: "agent", SetBy: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if out := search(on, "Crypto"); strings.Contains(out, vip) {
+		t.Errorf("spam group listed by its name: %s", out)
+	}
+	if err := h.st.ClearLabel(ctx, vip, "test"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Priority is allowed now (the old name "inner" still parses to it).
+	if out, isErr := run(t, on, up(vip, "inner")); isErr {
+		t.Fatalf("promote vip to priority: %s", out)
+	}
+	if out, isErr := run(t, on, call{"get_messages", map[string]any{"chat": vip}}); isErr {
+		t.Errorf("vip not visible after promote: %s", out)
+	}
+	if l, err := h.st.Label(ctx, vip); err != nil || l == nil || l.Tier != model.TierPriority || l.Source != "agent" {
+		t.Errorf("label after promote to priority = %+v, %v", l, err)
+	}
+	if out, isErr := run(t, on, up(vip, "known")); !isErr {
+		t.Errorf("promote to a lower tier allowed: %s", out)
 	}
 	if err := h.st.SetLabel(ctx, model.Label{JID: building, Tier: model.TierUnknown, Source: "owner", SetBy: "owner"}); err != nil {
 		t.Fatal(err)

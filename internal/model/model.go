@@ -19,7 +19,7 @@ const (
 	TierUnknown              // first contact; envelope + signals, media withheld unless allowed
 	TierReal                 // real people you don't really know; envelope
 	TierKnown                // full text
-	TierPriority             // full text, immediate pings; only the owner sets it (was "inner")
+	TierPriority             // full text, immediate pings; never automatic: the owner sets it, or an agent the owner allowed to promote (was "inner")
 )
 
 var tierNames = map[Tier]string{
@@ -177,7 +177,7 @@ type Agent struct {
 	ExcludedChats []string  `json:"excluded_chats,omitempty"`
 	WebhookURL    string    `json:"webhook_url,omitempty"`
 	WebhookSecret string    `json:"-"`
-	CanPromote    bool      `json:"can_promote"` // owner opt-in: may raise tiers up to known via MCP
+	CanPromote    bool      `json:"can_promote"` // owner opt-in: may raise tiers (up to priority) via MCP promote, and find chats below MinTier to do so
 	CreatedAt     time.Time `json:"created_at"`
 	RevokedAt     time.Time `json:"revoked_at,omitzero"`
 }

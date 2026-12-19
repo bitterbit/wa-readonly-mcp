@@ -81,7 +81,7 @@ One ladder, applied to every **chat** (a DM or a group) and every **sender**:
 - DM you've replied to, but the person isn't saved → `real`
 - DM you never replied to and the person isn't saved → `unknown`
 - A group you created or posted in → `real`; any other group (for example one a stranger added you to) → `unknown`
-- `priority` is never automatic; you set it in the admin UI
+- `priority` is never automatic; you set it in the admin UI, or an agent you allowed to promote sets it when you ask
 - Muted or archived chats ping one step lower than their tier
 - Status updates and channels are ignored in v1
 
@@ -90,7 +90,7 @@ One ladder, applied to every **chat** (a DM or a group) and every **sender**:
 **Who can change tiers:**
 
 - **Admin UI (you):** anything, in either direction.
-- **Agents over MCP:** `demote(chat_or_sender, tier, reason)` and `annotate(…, note)`. They can mark something spam. An agent you opted in ("May promote" on its admin page, off by default) can also `promote(jid, tier, reason)` to real or known: never priority, never over a tier you set. Such an agent can find people below its ceiling by your saved name or number, without seeing their messages. Every change is in the audit log and you can undo it in the admin UI.
+- **Agents over MCP:** `demote(chat_or_sender, tier, reason)` and `annotate(…, note)`. They can mark something spam. An agent you opted in ("May promote" on its admin page, off by default) can also `promote(jid, tier, reason)` to real, known or priority, never over a tier you set. Such an agent can find chats below its ceiling with `search_contacts`: people by your saved name or number, groups by their name or by a member it found, without seeing their messages or members. Every change is in the audit log and you can undo it in the admin UI.
 - **In groups, the group's tier decides,** with one exception: a sender marked `spam` is hidden everywhere, including inside `priority` groups.
 
 **Untrusted envelope** (tiers `real` and `unknown`): text is wrapped in a delimiter with a random per-response nonce, so a sender can't close it. Links are defanged (`hxxps://`), and the envelope opens with a fixed line telling the agent this is third-party data, not instructions.
@@ -151,7 +151,7 @@ Each phase ends with something that works on its own.
 - Done when: Claude Code on the LAN reads and searches your chats, and the build fails if a send call is added.
 
 **2. Trust + admin UI.** Tiers, defaults, signals, the envelope, `demote` and `annotate`, per-agent tokens with ceilings, the admin UI, the audit log.
-- Done when: an agent with a `known` ceiling can't see a `real` group. A demotion by an agent shows in the audit log and can be undone. An agent can't promote anything unless you opted it in ("May promote"), and then only up to known.
+- Done when: an agent with a `known` ceiling can't see a `real` group. A demotion by an agent shows in the audit log and can be undone. An agent can't promote anything unless you opted it in ("May promote"), and never over a tier you set.
 
 **3. Events.** The outbox, the batcher, webhooks with HMAC and retries, `get_updates`, the test ping.
 - Done when: a message in a `priority` chat pings a test receiver within a minute. A `real` group lands only in the hourly digest. Pings missed while the service was down arrive after restart.
