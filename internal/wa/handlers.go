@@ -246,7 +246,7 @@ func (c *Client) lookupBusinessNames(ctx context.Context, cli *whatsmeow.Client)
 			slog.Warn("wa: business name lookup stopped; the next start retries", "err", err)
 			return
 		}
-		pause(ctx, 3*time.Second)
+		pause(ctx, 20*time.Second) // WhatsApp answers 429 (rate-overlimit) to a faster pace
 	}
 	if err := st.NamesLookedUp(ctx); err != nil {
 		slog.Warn("wa: storing business name lookup", "err", err)
