@@ -5,7 +5,7 @@
   <div class="min-w-0 flex-1 sm:w-52 sm:flex-none"><a href="/people/{{.JID}}" class="block truncate font-medium hover:underline">{{.Name}}</a><p class="truncate text-xs text-slate-400">{{.Meta}}</p></div>
   <p class="hidden min-w-0 flex-1 truncate text-sm text-slate-500 sm:block"><a href="/people?tab=all&amp;why={{.WhyKey}}" class="hover:underline">{{.Why}}</a>{{with .Warn}} <span class="text-amber-500" title="{{.}}">⚠</span>{{end}}</p>
   <div class="hidden items-center gap-1 sm:group-focus-within:flex sm:group-hover:flex">
-    {{$jid := .JID}}{{range .Others}}<button name="one" value="{{.}} {{$jid}}" title="{{meaning .}}" class="cursor-pointer rounded-full px-2 py-0.5 text-xs text-slate-500 {{if eq . "priority"}}hover:bg-emerald-50 hover:text-emerald-700{{else if eq . "known"}}hover:bg-sky-50 hover:text-sky-700{{else if eq . "real"}}hover:bg-slate-100 hover:text-slate-700{{else if eq . "unknown"}}hover:bg-amber-50 hover:text-amber-700{{else}}hover:bg-rose-50 hover:text-rose-700{{end}}">{{.}}</button>{{end}}
+    {{$jid := .JID}}{{range .Others}}<button name="one" value="{{.}} {{$jid}}" class="cursor-pointer rounded-full px-2 py-0.5 text-xs text-slate-500 {{if eq . "priority"}}hover:bg-emerald-50 hover:text-emerald-700{{else if eq . "known"}}hover:bg-sky-50 hover:text-sky-700{{else if eq . "real"}}hover:bg-slate-100 hover:text-slate-700{{else if eq . "unknown"}}hover:bg-amber-50 hover:text-amber-700{{else}}hover:bg-rose-50 hover:text-rose-700{{end}}">{{.}}</button>{{end}}
   </div>
   <span class="w-24 shrink-0 text-right">{{with .Arrow}}<span class="mr-1 text-xs text-slate-400" title="{{$.ArrowTitle}}">{{.}}</span>{{end}}{{template "pill" .Tier}}</span>
 </li>
@@ -23,12 +23,13 @@
       <input type="search" name="q" value="{{.Q}}" placeholder="Search" aria-label="Search names and numbers" class="w-48 rounded-md border border-slate-200 px-3 py-1.5 text-sm focus:ring-2 focus:ring-slate-300 focus:outline-none">
     </form>
   </div>
-  {{/* The tier filter doubles as the legend: every tier, its count and what it lets agents do, always visible. */}}
+  {{/* The tier filter doubles as the legend: every tier, its count and which agents read it, always visible. */}}
   <div class="px-5 pt-3">
-    <nav class="grid grid-cols-3 gap-2 sm:grid-cols-5" aria-label="Filter by tier">
-      {{range .TierChips}}<a href="{{.URL}}" class="block rounded-lg px-2.5 py-1.5 ring-1 {{if .On}}bg-slate-50 ring-2 ring-slate-900{{else}}ring-slate-200 hover:bg-slate-50 hover:ring-slate-300{{end}}{{if .Empty}} opacity-50{{end}}"{{if .On}} aria-current="true" title="Show every tier"{{end}}>
-        <span class="flex items-baseline justify-between gap-1 text-sm"><span class="font-medium {{template "tiertext" .Name}}">{{.Name}}</span><span class="text-xs text-slate-400">{{.Count}}{{if .On}} ×{{end}}</span></span>
-        <span class="mt-0.5 hidden text-xs leading-snug text-slate-500 sm:block">{{meaning .Name}}</span>
+    <nav class="grid gap-1.5 sm:grid-cols-5 sm:gap-2" aria-label="Filter by tier">
+      {{range .TierChips}}<a href="{{.URL}}" class="grid grid-cols-[4rem_1fr_auto] items-baseline gap-x-2 rounded-lg px-2.5 py-1.5 ring-1 sm:grid-cols-[1fr_auto] sm:content-start {{if .On}}bg-slate-50 ring-2 ring-slate-900{{else}}ring-slate-200 hover:bg-slate-50 hover:ring-slate-300{{end}}"{{if .On}} aria-current="true" title="Show every tier"{{end}}>
+        <span class="text-sm font-medium {{template "tiertext" .Name}}">{{.Name}}</span>
+        <span class="order-last text-xs text-slate-500 sm:order-none">{{.Count}}{{if .On}} ×{{end}}</span>
+        <span class="min-w-0 text-xs leading-snug text-slate-500 sm:col-span-2 sm:mt-0.5"><span class="block break-words{{if .Read}} font-medium text-slate-700{{end}}">{{.Who}}</span><span class="block">{{.What}}</span></span>
       </a>{{end}}
     </nav>
   </div>
@@ -58,7 +59,7 @@
       <span class="hidden h-5 w-px bg-slate-200 sm:block"></span>
       <span class="text-slate-500">Move to</span>
       <div class="flex flex-wrap items-center gap-1.5">
-        {{range .Tiers}}{{if ne . $.TierFilter}}<button name="tier" value="{{.}}" title="{{meaning .}}" class="flex cursor-pointer items-center gap-1.5 rounded-md bg-white px-2.5 py-1 font-medium text-slate-700 shadow-xs ring-1 ring-slate-200 hover:ring-slate-400"><span class="size-2 rounded-full {{template "tierdot" .}}"></span>{{.}}</button>{{end}}{{end}}
+        {{range .Tiers}}{{if ne . $.TierFilter}}<button name="tier" value="{{.}}" class="flex cursor-pointer items-center gap-1.5 rounded-md bg-white px-2.5 py-1 font-medium text-slate-700 shadow-xs ring-1 ring-slate-200 hover:ring-slate-400"><span class="size-2 rounded-full {{template "tierdot" .}}"></span>{{.}}</button>{{end}}{{end}}
         <button name="tier" value="automatic" title="back to the rule that set it" class="cursor-pointer rounded-md px-2.5 py-1 font-medium text-slate-500 ring-1 ring-transparent hover:bg-white hover:ring-slate-200">automatic</button>
       </div>
       <a href="{{.ClearSelURL}}" class="ml-auto text-slate-500 hover:text-slate-900">Clear</a>
