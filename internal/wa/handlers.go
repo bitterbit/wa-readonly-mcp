@@ -3,6 +3,7 @@ package wa
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 
 	"go.mau.fi/whatsmeow"
@@ -16,6 +17,7 @@ import (
 // handler turns whatsmeow events into sink calls. whatsmeow calls it synchronously, so slow
 // network work (group sync) runs in a goroutine.
 func (c *Client) handler(ctx context.Context, cli *whatsmeow.Client, loggedOut chan<- struct{}) func(any) {
+	pairing := cli.Store.ID == nil
 	return func(evt any) {
 		switch e := evt.(type) {
 		case *events.Connected:
@@ -35,6 +37,10 @@ func (c *Client) handler(ctx context.Context, cli *whatsmeow.Client, loggedOut c
 						slog.Warn("wa: mute/archive sync", "err", err)
 					}
 				})
+				// Right after pairing the history is still arriving, so the next start does this.
+				if !pairing {
+					c.nameSync.Do(func() { c.lookupBusinessNames(ctx, cli) })
+				}
 			}()
 		case *events.Disconnected, *events.StreamReplaced:
 			c.update(func(s *model.Status) { s.Connected = false })
@@ -62,6 +68,8 @@ func (c *Client) handler(ctx context.Context, cli *whatsmeow.Client, loggedOut c
 			c.syncContact(ctx, cli, e.JID)
 		case *events.PushName:
 			c.upsertContact(ctx, model.Contact{JID: pn(ctx, cli, e.JID, e.JIDAlt).String(), PushName: e.NewPushName})
+		case *events.BusinessName:
+			c.upsertContact(ctx, model.Contact{JID: pn(ctx, cli, e.JID, types.EmptyJID).String(), BusinessName: e.NewBusinessName})
 		}
 	}
 }
@@ -202,6 +210,49 @@ func (c *Client) syncContacts(ctx context.Context, cli *whatsmeow.Client) {
 		c.upsertContact(ctx, ct)
 	}
 	slog.Info("wa: contacts synced", "contacts", len(all), "saved", saved)
+}
+
+// nameStore is implemented by *store.Store.
+type nameStore interface {
+	NamelessChats(ctx context.Context, ownJID string) ([]string, error)
+	NamesLookedUp(ctx context.Context) error
+}
+
+// lookupBusinessNames asks WhatsApp's server, once per install, for the business names of nameless
+// DMs: history sync doesn't bring them. GetUserInfo reports each name as an events.BusinessName.
+// An error ends the run, and the next start tries again.
+func (c *Client) lookupBusinessNames(ctx context.Context, cli *whatsmeow.Client) {
+	st, ok := c.sink.(nameStore)
+	if !ok {
+		return
+	}
+	chats, err := st.NamelessChats(ctx, cli.Store.ID.ToNonAD().String())
+	if err != nil {
+		slog.Warn("wa: listing nameless chats", "err", err)
+		return
+	}
+	if len(chats) == 0 {
+		return
+	}
+	slog.Info("wa: looking up business names", "chats", len(chats))
+	for batch := range slices.Chunk(chats, 20) {
+		var jids []types.JID
+		for _, s := range batch {
+			if j, err := types.ParseJID(s); err == nil {
+				jids = append(jids, j)
+			}
+		}
+		if _, err := cli.GetUserInfo(ctx, jids); err != nil {
+			slog.Warn("wa: business name lookup stopped; the next start retries", "err", err)
+			return
+		}
+		pause(ctx, 3*time.Second)
+	}
+	if err := st.NamesLookedUp(ctx); err != nil {
+		slog.Warn("wa: storing business name lookup", "err", err)
+		return
+	}
+	slog.Info("wa: business names looked up")
 }
 
 func (c *Client) syncContact(ctx context.Context, cli *whatsmeow.Client, jid types.JID) {

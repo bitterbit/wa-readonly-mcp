@@ -60,6 +60,7 @@ WhatsApp servers
 - Never called by our code: `SendMessage`, `SendPresence` / `SendChatPresence` (no "online" or "typing"), `MarkRead` (no blue ticks), `RevokeMessage`, media-retry requests (they ping your phone), group or profile changes. CI greps the source for these calls.
 - No presence is ever sent (whatsmeow sends none unless asked), so the server never shows as "online" and your phone keeps its notifications.
 - Delivery receipts and key exchange are protocol-level and sent by whatsmeow itself, like any linked device. whatsmeow also sends protocol messages to **your own phone only** (app-state key requests, which contact names need). None of this reaches other people.
+- One query goes out on our own initiative: once per install, `GetUserInfo` asks WhatsApp's server for the business names of nameless DMs you've written in. It is a read from the server; nothing is sent to those people.
 - Because of those internal paths, `SendMessage` is always linked into the binary, so the guard is at the source level: only `internal/wa` may import whatsmeow, and `scripts/check-readonly.sh` fails CI if it calls any send, presence, read, revoke, retry, group or profile method, or turns on automatic re-requests to the phone.
 - The only secret is `/data/wa.db`. Anyone with it can act as your device, so it never leaves `/data`, has mode 0600, and the admin UI shows where it lives.
 
