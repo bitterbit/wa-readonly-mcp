@@ -18,8 +18,10 @@ import (
 )
 
 const (
-	maxMediaBytes = 20 << 20
-	maxNoteRunes  = 500
+	maxMediaBytes       = 20 << 20
+	maxNoteRunes        = 500
+	maxGroupNameMatches = 200 // search_contacts: groups whose name matches
+	maxGroupsPerPerson  = 50  // search_contacts: groups of each matched person
 )
 
 // handler is one tool's body. It gets a fresh view (one nonce) for the calling agent.
@@ -355,7 +357,7 @@ func newServer(d Deps) *sdk.Server {
 				via  string // the matched person who is in it, if that's why it's listed
 			}
 			var hits []groupHit
-			named, err := d.Store.SearchGroups(ctx, in.Query, 200)
+			named, err := d.Store.SearchGroups(ctx, in.Query, maxGroupNameMatches)
 			if err != nil {
 				return nil, err
 			}
@@ -363,7 +365,7 @@ func newServer(d Deps) *sdk.Server {
 				hits = append(hits, groupHit{chat: g})
 			}
 			for _, p := range people {
-				gs, err := d.Store.GroupsOf(ctx, p, 50)
+				gs, err := d.Store.GroupsOf(ctx, p, maxGroupsPerPerson)
 				if err != nil {
 					return nil, err
 				}
