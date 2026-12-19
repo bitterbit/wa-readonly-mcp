@@ -139,12 +139,18 @@ func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 	if tier != model.TierUnset {
 		tierName = tier.String()
 	}
+	agents, err := s.d.Store.Agents(ctx)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	// Tier chips: each tier's count under the current tab, search and why; a click filters to
 	// that tier, and clicking the chosen one again clears the filter.
 	var chips []tierChip
 	for _, name := range tierNames {
 		t, _ := model.ParseTier(name)
-		c := tierChip{Name: name, Count: num(list.TierCounts[t]), On: name == tierName, Empty: list.TierCounts[t] == 0}
+		c := tierChip{Name: name, Count: num(list.TierCounts[t]), On: name == tierName}
+		c.Who, c.What, c.Read = access(agents, "", t)
 		c.URL = peopleURL(tab, why, q, name, 1)
 		if c.On {
 			c.URL = peopleURL(tab, why, q, "", 1)
@@ -182,10 +188,86 @@ func (s *server) peoplePage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "people.html", data)
 }
 
+// tierGets is what an agent that reads a tier gets; tierFor is who the tier is for.
+var (
+	tierGets = map[model.Tier]string{
+		model.TierPriority: "everything, pings now",
+		model.TierKnown:    "everything, pings later",
+		model.TierReal:     "as untrusted, pings hourly",
+		model.TierUnknown:  "as untrusted, with warnings",
+		model.TierSpam:     "who and when, no pings",
+	}
+	tierFor = map[model.Tier]string{
+		model.TierPriority: "people closest to you",
+		model.TierKnown:    "people you know",
+		model.TierReal:     "people you don't know well",
+		model.TierUnknown:  "new, not sorted yet",
+		model.TierSpam:     "hidden in groups too",
+	}
+)
+
+// readers names the agents that see a chat at tier t, and counts the agents that aren't revoked.
+// An empty jid asks about the tier in general, without any agent's excluded chats.
+func readers(agents []model.Agent, jid string, t model.Tier) (names []string, active int) {
+	for _, a := range agents {
+		if !a.RevokedAt.IsZero() {
+			continue
+		}
+		active++
+		if trust.Visible(a, jid, t) {
+			names = append(names, a.Name)
+		}
+	}
+	return names, active
+}
+
+// joinReaders is "Ana", "Ana, Bo" (joined by sep), "all 3 agents" or "3 of 4 agents".
+func joinReaders(names []string, active int, sep string) string {
+	switch {
+	case len(names) <= 2:
+		return strings.Join(names, sep)
+	case len(names) == active:
+		return fmt.Sprintf("all %d agents", active)
+	}
+	return fmt.Sprintf("%d of %d agents", len(names), active)
+}
+
+// access is the two lines shown for a tier: who reads it, then what they get, or who the tier
+// is for if no agent reads it. read is false if none does.
+func access(agents []model.Agent, jid string, t model.Tier) (who, what string, read bool) {
+	names, active := readers(agents, jid, t)
+	switch {
+	case active == 0:
+		return "No agents yet", tierGets[t], false
+	case len(names) == 0:
+		return "No agent reads this", tierFor[t], false
+	case t == model.TierSpam:
+		return "Seen by " + joinReaders(names, active, ", "), tierGets[t], true
+	}
+	return "Read by " + joinReaders(names, active, ", "), tierGets[t], true
+}
+
+// raiseEffect says who will read chats raised to tier t, for the confirmation page.
+func raiseEffect(agents []model.Agent, t model.Tier) string {
+	names, active := readers(agents, "", t)
+	if len(names) == 0 {
+		return "No agent will read these chats."
+	}
+	who := joinReaders(names, active, " and ")
+	if len(names) > 2 { // "all 3 agents" starts the sentence
+		who = strings.ToUpper(who[:1]) + who[1:]
+	}
+	if t >= model.TierKnown {
+		return who + " will read everything in these chats."
+	}
+	return who + " will read these chats as untrusted."
+}
+
 // tierChip is one tier in the filter row above the list.
 type tierChip struct {
 	Name, Count, URL string
-	On, Empty        bool
+	Who, What        string // see access
+	On, Read         bool
 }
 
 func peopleURL(tab, why, q, tier string, page int) string {
@@ -320,8 +402,17 @@ func (s *server) setTier(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(raises) > 0 {
+			effect := "Agents may read more from these chats."
+			if target != model.TierUnset {
+				agents, err := s.d.Store.Agents(ctx)
+				if err != nil {
+					s.fail(w, err)
+					return
+				}
+				effect = raiseEffect(agents, target)
+			}
 			s.render(w, http.StatusOK, "people_confirm.html", map[string]any{
-				"Raises": raises, "JIDs": clean, "Tier": name, "Back": back,
+				"Raises": raises, "JIDs": clean, "Tier": name, "Back": back, "Effect": effect,
 			})
 			return
 		}
@@ -436,8 +527,8 @@ func (s *server) undoTiers(w http.ResponseWriter, r *http.Request) {
 // ---- one profile ----
 
 type trustOption struct {
-	Value, Meaning, Note string
-	Current              bool
+	Value, Meaning string
+	Current        bool
 }
 
 type messageLine struct{ When, Who, Text string }
@@ -472,13 +563,16 @@ func (s *server) personPage(w http.ResponseWriter, r *http.Request) {
 			why, source = trust.ReasonAgent, "set by "+label.SetBy
 		}
 	}
+	agents, err := s.d.Store.Agents(ctx)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	var opts []trustOption
-	for _, t := range tierNames {
-		o := trustOption{Value: t, Meaning: meaning(t), Current: t == tier.String()}
-		if o.Current {
-			o.Note = "current · " + source
-		}
-		opts = append(opts, o)
+	for _, name := range tierNames {
+		t, _ := model.ParseTier(name)
+		who, what, _ := access(agents, jid, t)
+		opts = append(opts, trustOption{Value: name, Meaning: who + " · " + what, Current: t == tier})
 	}
 	if label != nil {
 		opts = append(opts, trustOption{Value: "automatic", Meaning: "back to the rule: " + auto.String()})
@@ -508,17 +602,7 @@ func (s *server) personPage(w http.ResponseWriter, r *http.Request) {
 		}
 		data["MemberCount"], data["Members"] = counts[jid], members
 	}
-	agents, err := s.d.Store.Agents(ctx)
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	var visible []string
-	for _, a := range agents {
-		if a.RevokedAt.IsZero() && trust.Visible(a, jid, tier) {
-			visible = append(visible, a.Name)
-		}
-	}
+	visible, _ := readers(agents, jid, tier)
 	data["VisibleTo"] = strings.Join(visible, ", ")
 	msgs, err := s.d.Store.Messages(ctx, store.MessagesQuery{Chat: jid, Limit: 5})
 	if err != nil {

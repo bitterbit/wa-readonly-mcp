@@ -116,7 +116,7 @@ func Handler(d Deps) http.Handler {
 // ---- pages and templates ----
 
 func parsePages() map[string]*template.Template {
-	funcs := template.FuncMap{"when": when, "meaning": meaning}
+	funcs := template.FuncMap{"when": when}
 	names, err := fs.Glob(files, "templates/*.html")
 	if err != nil {
 		panic(err)
@@ -136,17 +136,6 @@ func parsePages() map[string]*template.Template {
 var navOf = map[string]string{
 	"health.html": "health", "pair.html": "pair", "agents.html": "agents", "agent.html": "agents", "audit.html": "audit",
 	"people.html": "people", "person.html": "people", "people_confirm.html": "people",
-}
-
-// meaning is what a tier lets agents do, for pill titles and the profile's Trust list.
-func meaning(tier string) string {
-	return map[string]string{
-		"priority": "reads everything, pings now",
-		"known":    "reads everything, pings later",
-		"real":     "reads it as untrusted, digest only",
-		"unknown":  "untrusted, with warnings",
-		"spam":     "sees only that a message came",
-	}[tier]
 }
 
 func when(t time.Time) string {

@@ -62,7 +62,7 @@ func TestPeoplePages(t *testing.T) {
 		"/people":                      {"Alice Example", "Saved in contacts", "Erin &lt;b&gt;bold&lt;/b&gt;", "Building 12", "Active <span", "0 members · 3h"},
 		"/people?tab=all&why=dm.saved": {"Alice Example", "Saved in contacts <span"},
 		"/people?q=erin":               {"Erin &lt;b&gt;", "“erin”"},
-		"/people/" + pStranger:         {"Not saved, never replied", "current · automatic", "Erin &lt;b&gt;bold&lt;/b&gt;", "group-has-[.alt:checked]/trust:flex"},
+		"/people/" + pStranger:         {"Not saved, never replied", ">current</span>", "Erin &lt;b&gt;bold&lt;/b&gt;", "group-has-[.alt:checked]/trust:flex"},
 		"/people/" + pGroup:            {"You never posted", "Members"},
 	} {
 		w := do(h, "GET", path, nil, nil, c)
@@ -267,7 +267,7 @@ func TestSelectAllAndLegend(t *testing.T) {
 		t.Fatal("without sel=all nothing should be ticked")
 	}
 	// The legend spells out every tier where tiers are picked.
-	for _, s := range []string{"reads everything, pings now", "reads it as untrusted, digest only", "sees only that a message came"} {
+	for _, s := range []string{"No agents yet", "everything, pings now", "as untrusted, pings hourly", "who and when, no pings"} {
 		if !strings.Contains(body, s) {
 			t.Errorf("legend: missing %q", s)
 		}

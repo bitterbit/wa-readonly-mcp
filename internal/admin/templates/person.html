@@ -13,7 +13,7 @@
       {{with .Warn}}<p class="mt-0.5 text-xs text-amber-600" title="{{.}}">⚠ {{.}}</p>{{end}}
     </div>
     <div class="w-full shrink-0 pl-16 sm:w-auto sm:pl-0 sm:text-right">
-      <span class="rounded-full px-3 py-1 text-sm font-medium {{template "pillcls" .Tier}}" title="{{.Tier}}: {{meaning .Tier}}">{{.Tier}}</span>
+      <span class="rounded-full px-3 py-1 text-sm font-medium {{template "pillcls" .Tier}}">{{.Tier}}</span>
       <p class="mt-1 text-xs text-slate-400">{{.Source}}{{with .Label}}{{with .Reason}} · “{{.}}”{{end}}{{end}}</p>
     </div>
   </div>
@@ -31,7 +31,7 @@
         {{range .Options}}
         <label class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 has-[:checked]:bg-slate-50">
           <input type="radio" name="tier" value="{{.Value}}" class="size-4 accent-slate-900{{if not .Current}} alt{{end}}"{{if .Current}} checked{{end}}>
-          <span class="w-20 font-medium {{if eq .Value "automatic"}}text-slate-600{{else}}{{template "tiertext" .Value}}{{end}}">{{.Value}}</span><span class="text-slate-500">{{.Meaning}}</span>{{with .Note}}<span class="ml-auto text-xs text-slate-400">{{.}}</span>{{end}}
+          <span class="w-20 font-medium {{if eq .Value "automatic"}}text-slate-600{{else}}{{template "tiertext" .Value}}{{end}}">{{.Value}}</span>{{if .Current}}<span class="ml-auto text-xs text-slate-400 sm:order-last">current</span>{{end}}<span class="w-full min-w-0 pl-7 break-words text-slate-500 sm:w-auto sm:flex-1 sm:pl-0">{{.Meaning}}</span>
         </label>
         {{end}}
       </fieldset>
