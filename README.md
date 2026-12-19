@@ -1,8 +1,20 @@
 # wa-readonly-mcp
 
-A self-hosted, read-only WhatsApp server for AI agents: links as a companion device, serves your chats over MCP, pings agents by signed webhook when something new arrives, and labels every chat and sender by trust (priority / known / real / unknown / spam) so untrusted text reaches agents only as quoted data. It has no code that can send a message.
+A self-hosted, read-only WhatsApp server for AI agents.
 
-Working and in daily use since v0.1.0: one Go binary, SQLite, a small admin UI. The design and the decisions behind it are in [PLAN.md](PLAN.md).
+### How it works
+Links as a companion device, serves your chats over MCP, pings agents by signed webhook when something new arrives. 
+
+<img width="2126" height="983" alt="snip-2026-12-19-192924" src="https://github.com/user-attachments/assets/75718067-4669-4f7a-ab5b-f2a79ee901b5" />
+
+
+### Contacts are vetted by you
+Avoid strangers jumping into your assistant's inbox:
+- labels every chat and sender by trust (priority / known / real / unknown / spam).
+- read only, you opt-in into allowing agents to promote contacts between trust tiers.
+
+### State
+Working and in daily use since v0.1.0: one Go binary, SQLite, a small admin UI.
 
 **MCP tools:** `get_updates`, `list_chats`, `get_messages`, `search_messages`, `get_media`, `get_contact`, `search_contacts`, `get_status`, plus three that write trust data only, never to WhatsApp: `demote`, `annotate` and the opt-in `promote`. Each agent has its own token and a minimum tier it can see.
 
