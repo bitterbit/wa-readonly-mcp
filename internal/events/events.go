@@ -57,6 +57,13 @@ import (
 	"github.com/bitterbit/wa-readonly-mcp/internal/trust"
 )
 
+// Batch statuses in webhook_batches.status.
+const (
+	statusPending = "pending"
+	statusSent    = "sent"
+	statusDropped = "dropped"
+)
+
 // Ping classes, most urgent first. A delivery's type is its most urgent class.
 const (
 	immediate = "immediate"
@@ -171,10 +178,10 @@ func (s *Service) Health(ctx context.Context) (Health, error) {
 	var h Health
 	var last int64
 	err := s.db().QueryRowContext(ctx, `SELECT
-		COUNT(*) FILTER (WHERE status = 'pending'),
-		COUNT(*) FILTER (WHERE status = 'dropped'),
+		COUNT(*) FILTER (WHERE status = ?),
+		COUNT(*) FILTER (WHERE status = ?),
 		COALESCE(MAX(sent_at), 0)
-		FROM webhook_batches`).Scan(&h.Pending, &h.Dropped, &last)
+		FROM webhook_batches`, statusPending, statusDropped).Scan(&h.Pending, &h.Dropped, &last)
 	if last != 0 {
 		h.LastSent = time.Unix(last, 0).UTC()
 	}
@@ -252,7 +259,7 @@ func (s *Service) collect(ctx context.Context, a model.Agent) error {
 }
 
 // classify returns the ping class of one event for one agent, or "" if it never pings
-// (PLAN.md "Pings"): not a new message, from the owner, too old, invisible, or spam.
+// (PLAN.md "Pings"): not a new message, from the admin, too old, invisible, or spam.
 func (s *Service) classify(ctx context.Context, r trust.Resolver, a model.Agent, e model.Event, now time.Time) (string, error) {
 	if e.Kind != model.EventMessage || e.At.Before(now.Add(-backlog)) {
 		return "", nil
@@ -384,7 +391,7 @@ func (s *Service) cut(ctx context.Context, a model.Agent) error {
 	batchID := int64(-1)
 	if len(msgs) > 0 {
 		res, err := tx.ExecContext(ctx, `INSERT INTO webhook_batches(agent_id, created_at, kind, body, status, next_attempt_at)
-			VALUES(?, ?, ?, ?, 'pending', ?)`, a.ID, now.Unix(), kind, body, now.Unix())
+			VALUES(?, ?, ?, ?, ?, ?)`, a.ID, now.Unix(), kind, body, statusPending, now.Unix())
 		if err != nil {
 			return err
 		}
@@ -410,7 +417,7 @@ type batch struct {
 // deliver sends every pending batch whose next attempt is due, and schedules retries.
 func (s *Service) deliver(ctx context.Context) error {
 	rows, err := s.db().QueryContext(ctx, `SELECT id, agent_id, body, attempts, created_at FROM webhook_batches
-		WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY id`, s.now().Unix())
+		WHERE status = ? AND next_attempt_at <= ? ORDER BY id`, statusPending, s.now().Unix())
 	if err != nil {
 		return err
 	}
@@ -448,8 +455,8 @@ func (s *Service) deliver(ctx context.Context) error {
 		now := s.now()
 		b.attempts++
 		if perr == nil {
-			_, err = s.db().ExecContext(ctx, `UPDATE webhook_batches SET status = 'sent', attempts = ?, sent_at = ?, last_error = '' WHERE id = ?`,
-				b.attempts, now.Unix(), b.id)
+			_, err = s.db().ExecContext(ctx, `UPDATE webhook_batches SET status = ?, attempts = ?, sent_at = ?, last_error = '' WHERE id = ?`,
+				statusSent, b.attempts, now.Unix(), b.id)
 		} else if now.Sub(b.created) >= s.Timing.GiveUp {
 			err = s.drop(ctx, b, a.Name, perr.Error())
 		} else {
@@ -476,12 +483,12 @@ func (s *Service) backoff(n int) time.Duration {
 // drop gives up on a batch, with one audit entry.
 func (s *Service) drop(ctx context.Context, b batch, agent, reason string) error {
 	slog.Warn("webhook batch dropped", "agent", agent, "batch", b.id, "attempts", b.attempts, "reason", reason)
-	if _, err := s.db().ExecContext(ctx, `UPDATE webhook_batches SET status = 'dropped', attempts = ?, last_error = ? WHERE id = ?`,
-		b.attempts, reason, b.id); err != nil {
+	if _, err := s.db().ExecContext(ctx, `UPDATE webhook_batches SET status = ?, attempts = ?, last_error = ? WHERE id = ?`,
+		statusDropped, b.attempts, reason, b.id); err != nil {
 		return err
 	}
 	detail, _ := json.Marshal(map[string]any{"batch_id": b.id, "attempts": b.attempts, "error": reason})
-	return s.deps.Store.Audit(ctx, model.AuditEntry{At: s.now(), Actor: "events", Action: "webhook.dropped", Target: agent, Detail: detail})
+	return s.deps.Store.Audit(ctx, model.AuditEntry{At: s.now(), Actor: model.ActorEvents, Action: model.ActionWebhookDropped, Target: agent, Detail: detail})
 }
 
 // post sends one signed delivery. Any non-2xx status is an error.

@@ -18,9 +18,9 @@ import (
 
 // Fixture chats (fixtures/synthetic.json) and the tier trust gives them.
 const (
-	friends  = "120363000000000001@g.us"     // priority (owner label)
+	friends  = "120363000000000001@g.us"     // priority (admin label)
 	carol    = "15555550103@s.whatsapp.net"  // known (saved contact)
-	building = "120363000000000002@g.us"     // real (owner posted)
+	building = "120363000000000002@g.us"     // real (admin posted)
 	frank    = "447700900123@s.whatsapp.net" // unknown (never replied, not saved)
 	spamDM   = "447700900666@s.whatsapp.net" // spam (label)
 	vip      = "120363000000000003@g.us"     // unknown (stranger's group)
@@ -41,8 +41,8 @@ func newHarness(t *testing.T) *harness {
 	if err := replay.LoadFile(ctx, "../../fixtures/synthetic.json", st, st); err != nil {
 		t.Fatal(err)
 	}
-	owner, _ := st.Owner(ctx)
-	srv := httptest.NewServer(mcp.Handler(mcp.Deps{Store: st, WA: replay.WA{Owner: owner, Version: "test"}, Version: "test"}))
+	admin, _ := st.Admin(ctx)
+	srv := httptest.NewServer(mcp.Handler(mcp.Deps{Store: st, WA: replay.WA{Admin: admin, Version: "test"}, Version: "test"}))
 	t.Cleanup(func() { srv.Close(); st.Close() })
 	return &harness{st: st, srv: srv}
 }
@@ -111,18 +111,19 @@ func (h *harness) everyTool(t *testing.T) []call {
 			call{"get_messages", map[string]any{"chat": c}},
 			call{"get_contact", map[string]any{"jid": c}},
 			call{"search_messages", map[string]any{"query": "the", "chat": c}},
-			call{"annotate", map[string]any{"jid": c, "note": "checked by test"}},
+			call{"annotate", map[string]any{"jid": c, "note": "AGENTCANARY note"}},
 		)
 	}
 	for _, m := range []struct{ chat, wa string }{{friends, "FX004"}, {carol, "FX103"}, {frank, "FX302"}, {spamDM, "FX401"}, {building, "FX204"}, {vip, "FX501"}} {
 		calls = append(calls, call{"get_media", map[string]any{"message_id": h.msgID(t, m.chat, m.wa)}})
 	}
-	calls = append(calls, call{"get_contact", map[string]any{"jid": "15555550104@s.whatsapp.net"}})
+	calls = append(calls, call{"get_contact", map[string]any{"jid": "15555550104@s.whatsapp.net"}}, call{"get_contact", map[string]any{"jid": carol}})
 	// Demote last: it changes what later calls would see.
 	for _, c := range chats {
-		calls = append(calls, call{"demote", map[string]any{"jid": c, "tier": "spam", "reason": "test"}})
+		calls = append(calls, call{"demote", map[string]any{"jid": c, "tier": "spam", "reason": "AGENTCANARY reason"}})
 	}
-	return calls
+	// Now spam: shows the verdict, which must not carry the agent's reason.
+	return append(calls, call{"get_messages", map[string]any{"chat": carol}})
 }
 
 // run makes the call and returns everything the agent got back, as text.
@@ -187,8 +188,10 @@ func TestSpamNeverLeaks(t *testing.T) {
 	sawSpam := false
 	for _, c := range h.everyTool(t) {
 		out, _ := run(t, cs, c)
-		if strings.Contains(out, "SPAMCANARY") {
-			t.Errorf("%s %v leaked SPAMCANARY: %s", c.tool, c.args, out)
+		for _, s := range []string{"SPAMCANARY", "AGENTCANARY"} { // spam text, and agent notes and reasons
+			if strings.Contains(out, s) {
+				t.Errorf("%s %v leaked %s: %s", c.tool, c.args, s, out)
+			}
 		}
 		sawSpam = sawSpam || strings.Contains(out, spamDM)
 	}
@@ -227,14 +230,14 @@ func TestAuth(t *testing.T) {
 	}
 }
 
-// Promotions: opt-in per agent, up to priority, never over an owner's label; hidden people are
+// Promotions: opt-in per agent, up to priority, never over an admin's label; hidden people are
 // findable by saved name or number only, never by the name a stranger set; hidden groups by their
 // name or by a matched member, never with their messages.
 func TestPromote(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	up := func(jid, tier string) call {
-		return call{"promote", map[string]any{"jid": jid, "tier": tier, "reason": "owner asked in chat"}}
+		return call{"promote", map[string]any{"jid": jid, "tier": tier, "reason": "admin asked in chat"}}
 	}
 
 	off := h.session(t, "no-promote", model.TierKnown)
@@ -297,7 +300,7 @@ func TestPromote(t *testing.T) {
 	if err := h.st.UpdateAgent(ctx, a); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.SetLabel(ctx, model.Label{JID: vip, Tier: model.TierSpam, Source: "agent", SetBy: "test"}); err != nil {
+	if err := h.st.SetLabel(ctx, model.Label{JID: vip, Tier: model.TierSpam, Source: model.SourceAgent, SetBy: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	if out := search(on, "Crypto"); strings.Contains(out, vip) {
@@ -320,11 +323,11 @@ func TestPromote(t *testing.T) {
 	if out, isErr := run(t, on, up(vip, "known")); !isErr {
 		t.Errorf("promote to a lower tier allowed: %s", out)
 	}
-	if err := h.st.SetLabel(ctx, model.Label{JID: building, Tier: model.TierUnknown, Source: "owner", SetBy: "owner"}); err != nil {
+	if err := h.st.SetLabel(ctx, model.Label{JID: building, Tier: model.TierUnknown, Source: "admin", SetBy: "admin"}); err != nil {
 		t.Fatal(err)
 	}
-	if out, isErr := run(t, on, up(building, "known")); !isErr || !strings.Contains(out, "owner set") {
-		t.Errorf("promote over an owner label = %q", out)
+	if out, isErr := run(t, on, up(building, "known")); !isErr || !strings.Contains(out, "admin set") {
+		t.Errorf("promote over an admin label = %q", out)
 	}
 
 	if out, isErr := run(t, on, up(frank, "known")); isErr {

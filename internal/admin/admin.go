@@ -1,4 +1,4 @@
-// Package admin is the owner's local web UI: pairing QR, health, tiers, agents and tokens,
+// Package admin is the admin's local web UI: pairing QR, health, tiers, agents and tokens,
 // webhooks and the audit log. It is never exposed through the tunnel.
 //
 // CONTRACT: Deps and Handler are fixed by the lead.
@@ -55,7 +55,7 @@ type server struct {
 	setupMu  sync.Mutex           // serializes first-run setup
 }
 
-// Handler serves the admin UI. The owner sets a password on first visit (stored hashed in kv).
+// Handler serves the admin UI. The admin sets a password on first visit (stored hashed in kv).
 func Handler(d Deps) http.Handler {
 	s := &server{d: d, pages: parsePages(), sessions: map[string]time.Time{}}
 

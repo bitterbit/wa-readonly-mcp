@@ -137,7 +137,7 @@ func TestForeignOrigin(t *testing.T) {
 	if w := do(h, "POST", "/people/tier", form, map[string]string{"Origin": origin}, c); w.Code != http.StatusSeeOther {
 		t.Fatalf("same origin: got %d: %s", w.Code, w.Body)
 	}
-	if l, _ := st.Label(context.Background(), "15555550103@s.whatsapp.net"); l == nil || l.Tier != model.TierPriority || l.SetBy != "owner" {
+	if l, _ := st.Label(context.Background(), "15555550103@s.whatsapp.net"); l == nil || l.Tier != model.TierPriority || l.SetBy != "admin" {
 		t.Fatalf("label after same-origin POST: %+v", l)
 	}
 }

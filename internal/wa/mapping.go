@@ -21,8 +21,8 @@ const (
 )
 
 // toModel maps a message event to a sink operation. It is pure: it doesn't touch the network
-// or any store. JIDs are taken as given (the caller normalizes @lid and sets the owner as sender
-// of FromMe messages); isMe reports whether a JID string is the owner.
+// or any store. JIDs are taken as given (the caller normalizes @lid and sets the admin as sender
+// of FromMe messages); isMe reports whether a JID string is the admin.
 func toModel(e *events.Message, isMe func(string) bool) (op, model.Message) {
 	info := e.Info
 	if info.Chat == types.StatusBroadcastJID || info.Chat.Server == types.NewsletterServer || e.Message == nil {
@@ -168,8 +168,8 @@ func describe(label string, details ...string) string {
 	return s
 }
 
-// ownerMatcher reports whether a JID string is the owner, by phone number or LID.
-func ownerMatcher(pn, lid types.JID) func(string) bool {
+// adminMatcher reports whether a JID string is the admin, by phone number or LID.
+func adminMatcher(pn, lid types.JID) func(string) bool {
 	return func(s string) bool {
 		j, err := types.ParseJID(s)
 		if err != nil || j.User == "" {

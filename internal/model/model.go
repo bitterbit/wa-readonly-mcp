@@ -19,7 +19,7 @@ const (
 	TierUnknown              // first contact; envelope + signals, media withheld unless allowed
 	TierReal                 // real people you don't really know; envelope
 	TierKnown                // full text
-	TierPriority             // full text, immediate pings; never automatic: the owner sets it, or an agent the owner allowed to promote (was "inner")
+	TierPriority             // full text, immediate pings; never automatic: the admin sets it, or an agent the admin allowed to promote (was "inner")
 )
 
 var tierNames = map[Tier]string{
@@ -68,7 +68,7 @@ type Chat struct {
 
 type Contact struct {
 	JID          string `json:"jid"`
-	SavedName    string `json:"saved_name,omitempty"`    // from the owner's address book (contact sync)
+	SavedName    string `json:"saved_name,omitempty"`    // from the admin's address book (contact sync)
 	PushName     string `json:"push_name,omitempty"`     // what the person calls themselves
 	BusinessName string `json:"business_name,omitempty"` // verified business name, if any
 }
@@ -102,14 +102,14 @@ type Message struct {
 	ID         int64     `json:"id"`    // store row id: the public message id
 	WAID       string    `json:"wa_id"` // WhatsApp's id, unique within the chat
 	ChatJID    string    `json:"chat"`
-	SenderJID  string    `json:"sender"` // the owner's JID when FromMe
+	SenderJID  string    `json:"sender"` // the admin's JID when FromMe
 	FromMe     bool      `json:"from_me"`
 	Time       time.Time `json:"time"`
 	Kind       Kind      `json:"kind"`
 	Text       string    `json:"text,omitempty"` // body or caption
 	Media      *MediaRef `json:"media,omitempty"`
 	ReplyToWA  string    `json:"reply_to_wa,omitempty"` // WAID of the quoted message
-	MentionsMe bool      `json:"mentions_me,omitempty"` // @mention of the owner, or a reply to the owner
+	MentionsMe bool      `json:"mentions_me,omitempty"` // @mention of the admin, or a reply to the admin
 	EditedAt   time.Time `json:"edited_at,omitzero"`
 	DeletedAt  time.Time `json:"deleted_at,omitzero"` // "delete for everyone": Text and Media are blanked
 	// History marks a message from WhatsApp's history sync: stored and searchable,
@@ -123,7 +123,7 @@ type Sink interface {
 	UpsertChat(ctx context.Context, c Chat) error
 	UpsertContact(ctx context.Context, c Contact) error
 	SetGroupMembers(ctx context.Context, groupJID string, members []string) error
-	SetOwner(ctx context.Context, ownerJID string) error
+	SetAdmin(ctx context.Context, adminJID string) error
 	// AddMessage stores a message (ignoring m.ID) and appends an outbox event unless m.History.
 	// A duplicate (ChatJID, WAID) is ignored.
 	AddMessage(ctx context.Context, m Message) error
@@ -131,14 +131,22 @@ type Sink interface {
 	DeleteMessage(ctx context.Context, chatJID, waID string, at time.Time) error
 }
 
-// Label is an explicit trust tier set by the owner (admin UI) or an agent (demote).
+// LabelSource is who set a label.
+type LabelSource string
+
+const (
+	SourceAdmin LabelSource = "admin" // the admin UI
+	SourceAgent LabelSource = "agent" // an agent over MCP
+)
+
+// Label is an explicit trust tier set by the admin (admin UI) or an agent (demote).
 type Label struct {
-	JID    string    `json:"jid"`
-	Tier   Tier      `json:"tier"`
-	Source string    `json:"source"` // "owner" or "agent"
-	SetBy  string    `json:"set_by"` // "owner" or the agent's name
-	Reason string    `json:"reason,omitempty"`
-	SetAt  time.Time `json:"set_at"`
+	JID    string      `json:"jid"`
+	Tier   Tier        `json:"tier"`
+	Source LabelSource `json:"source"`
+	SetBy  string      `json:"set_by"` // ActorAdmin or the agent's name
+	Reason string      `json:"reason,omitempty"`
+	SetAt  time.Time   `json:"set_at"`
 }
 
 type Note struct {
@@ -154,13 +162,13 @@ type Note struct {
 type Facts struct {
 	JID              string    `json:"jid"`
 	IsGroup          bool      `json:"is_group"`
-	Saved            bool      `json:"saved"`         // person: in the owner's address book
-	Replied          bool      `json:"replied"`       // the owner sent a message in this DM / posted in this group
-	CreatedByMe      bool      `json:"created_by_me"` // group: created by the owner
-	CommonGroups     int       `json:"common_groups"` // person: groups shared with the owner
+	Saved            bool      `json:"saved"`         // person: in the admin's address book
+	Replied          bool      `json:"replied"`       // the admin sent a message in this DM / posted in this group
+	CreatedByMe      bool      `json:"created_by_me"` // group: created by the admin
+	CommonGroups     int       `json:"common_groups"` // person: groups shared with the admin
 	FirstSeen        time.Time `json:"first_seen"`
 	Phone            string    `json:"phone,omitempty"`       // person: digits only, with country code; empty for @lid without a mapping
-	OwnerPhone       string    `json:"owner_phone,omitempty"` // empty until the owner is known
+	AdminPhone       string    `json:"admin_phone,omitempty"` // empty until the admin is known
 	SavedName        string    `json:"saved_name,omitempty"`
 	PushName         string    `json:"push_name,omitempty"`
 	FirstMessageText string    `json:"first_message_text,omitempty"` // first message they sent, for link signals
@@ -177,7 +185,7 @@ type Agent struct {
 	ExcludedChats []string  `json:"excluded_chats,omitempty"`
 	WebhookURL    string    `json:"webhook_url,omitempty"`
 	WebhookSecret string    `json:"-"`
-	CanPromote    bool      `json:"can_promote"` // owner opt-in: may raise tiers (up to priority) via MCP promote, and find chats below MinTier to do so
+	CanPromote    bool      `json:"can_promote"` // admin opt-in: may raise tiers (up to priority) via MCP promote, and find chats below MinTier to do so
 	CreatedAt     time.Time `json:"created_at"`
 	RevokedAt     time.Time `json:"revoked_at,omitzero"`
 }
@@ -199,12 +207,29 @@ type Event struct {
 	At        time.Time `json:"at"`
 }
 
+// Audit actors other than agents (an agent's actor is its name).
+const (
+	ActorAdmin  = "admin"
+	ActorEvents = "events"
+)
+
+// Audit actions other than MCP tool calls (whose action is the tool name).
+const (
+	ActionLabel          = "label"
+	ActionLabelClear     = "label.clear"
+	ActionNote           = "note"
+	ActionAgentCreate    = "agent.create"
+	ActionAgentUpdate    = "agent.update"
+	ActionAgentRevoke    = "agent.revoke"
+	ActionWebhookDropped = "webhook.dropped"
+)
+
 // AuditEntry records every MCP call and every trust change.
 type AuditEntry struct {
 	ID     int64           `json:"id"`
 	At     time.Time       `json:"at"`
-	Actor  string          `json:"actor"`  // agent name or "owner"
-	Action string          `json:"action"` // tool name, "label", "note", "agent.create", ...
+	Actor  string          `json:"actor"`  // agent name or an Actor constant
+	Action string          `json:"action"` // tool name or an Action constant
 	Target string          `json:"target,omitempty"`
 	Detail json.RawMessage `json:"detail,omitempty"`
 }
@@ -245,7 +270,7 @@ type Status struct {
 	Connected     bool      `json:"connected"`
 	NeedsQR       bool      `json:"needs_qr"`
 	QRCode        string    `json:"-"` // current pairing code, admin UI only
-	OwnerJID      string    `json:"-"`
+	AdminJID      string    `json:"-"`
 	LastMessageAt time.Time `json:"last_message_at,omitzero"`
 	Mode          string    `json:"mode"` // "live" or "replay"
 	Version       string    `json:"version"`

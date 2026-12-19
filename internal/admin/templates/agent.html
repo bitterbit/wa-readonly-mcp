@@ -25,22 +25,22 @@
       <legend class="ml-2 px-1 text-slate-600">Excluded chats (never visible to this agent)</legend>
       <div class="max-h-80 divide-y divide-slate-100 overflow-y-auto">
       {{range .Chats}}
-      <label class="flex items-center gap-3 px-3 py-1.5 has-[:checked]:bg-slate-50"><input type="checkbox" name="excluded" value="{{.JID}}"{{if .Excluded}} checked{{end}} class="size-4 accent-slate-900"> <span class="truncate">{{.Name}}</span> <code class="ml-auto font-mono text-xs text-slate-400">{{.JID}}</code></label>
+      <label class="flex items-center gap-3 px-3 py-1.5 has-[:checked]:bg-slate-50"><input type="checkbox" name="excluded" value="{{.JID}}"{{if .Excluded}} checked{{end}} class="size-4 accent-slate-900"> <span class="min-w-0 truncate">{{.Name}}</span> <code class="ml-auto hidden font-mono text-xs text-slate-400 sm:inline">{{.JID}}</code></label>
       {{else}}<p class="px-3 py-2 text-slate-400">No chats yet.</p>{{end}}
       </div>
     </fieldset>
     <label class="flex flex-col gap-1 text-slate-600">Webhook URL <input type="url" name="webhook_url" value="{{.Agent.WebhookURL}}" placeholder="https://example.org/hook" class="rounded-md border border-slate-200 px-3 py-1.5 text-slate-800 focus:ring-2 focus:ring-slate-300 focus:outline-none"></label>
     <label class="flex flex-col gap-1 text-slate-600">Webhook secret <input type="text" name="webhook_secret" value="{{.Agent.WebhookSecret}}" autocomplete="off" class="rounded-md border border-slate-200 px-3 py-1.5 font-mono text-xs text-slate-800 focus:ring-2 focus:ring-slate-300 focus:outline-none"></label>
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-2">
       <button class="cursor-pointer rounded-md bg-slate-900 px-4 py-1.5 font-medium text-white hover:bg-slate-700">Save</button>
       <button name="generate_secret" value="1" class="cursor-pointer rounded-md px-4 py-1.5 ring-1 ring-slate-200 hover:bg-slate-50">Save and generate a new secret</button>
     </div>
   </form>
-  <div class="grid grid-cols-[10rem_1fr] gap-6 border-t border-slate-100 px-6 py-5 text-sm">
+  <div class="grid gap-3 sm:grid-cols-[10rem_1fr] sm:gap-6 border-t border-slate-100 px-6 py-5 text-sm">
     <h2 class="font-medium">Test</h2>
     <form method="post" action="/agents/{{.Agent.ID}}/ping"><button class="cursor-pointer rounded-md px-4 py-1.5 ring-1 ring-slate-200 hover:bg-slate-50">Send test ping</button></form>
   </div>
-  <div class="grid grid-cols-[10rem_1fr] gap-6 border-t border-slate-100 px-6 py-5 text-sm">
+  <div class="grid gap-3 sm:grid-cols-[10rem_1fr] sm:gap-6 border-t border-slate-100 px-6 py-5 text-sm">
     <h2 class="font-medium">Revoke</h2>
     <div class="space-y-3">
       <p class="text-slate-500">Revoking stops this token at once. It can't be undone; create a new agent instead.</p>

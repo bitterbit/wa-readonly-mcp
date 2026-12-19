@@ -1,14 +1,15 @@
 {{define "title"}}Audit log{{end}}
 {{define "content"}}
 <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-  <div class="flex items-center justify-between px-5 py-4">
+  <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
     <h1 class="text-xl font-semibold">Audit log</h1>
     <nav class="flex gap-1 text-sm">
       <a href="/audit" class="rounded-md px-3 py-1.5 {{if not .Kind}}bg-slate-900 font-medium text-white{{else}}text-slate-600 hover:bg-slate-100{{end}}">Everything</a>
       <a href="/audit?kind=tiers" class="rounded-md px-3 py-1.5 {{if eq .Kind "tiers"}}bg-slate-900 font-medium text-white{{else}}text-slate-600 hover:bg-slate-100{{end}}">Tier changes</a>
     </nav>
   </div>
-  <table class="w-full table-fixed text-left text-sm">
+  <div class="overflow-x-auto">
+  <table class="w-full min-w-xl table-fixed text-left text-sm">
     <thead class="border-y border-slate-100 bg-slate-50 text-xs text-slate-500">
       <tr><th class="w-44 px-5 py-2 font-medium">When</th>{{if .Kind}}<th class="px-3 py-2 font-medium">Change</th>{{else}}<th class="w-32 px-3 py-2 font-medium">Actor</th><th class="w-32 px-3 py-2 font-medium">Action</th><th class="px-3 py-2 font-medium">Target and detail</th>{{end}}</tr>
     </thead>
@@ -31,6 +32,7 @@
     {{end}}
     </tbody>
   </table>
+  </div>
   {{if or (not .First) .NextURL}}
   <div class="flex justify-end gap-4 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">{{if not .First}}<a href="/audit{{if .Kind}}?kind={{.Kind}}{{end}}" class="hover:text-slate-900">Newest</a>{{end}}{{with .NextURL}}<a href="{{.}}" class="hover:text-slate-900">Older →</a>{{end}}</div>
   {{end}}

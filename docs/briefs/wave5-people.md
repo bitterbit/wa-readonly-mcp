@@ -4,13 +4,13 @@
 
 - **This design (v4) is approved.** The mockup is [wave5-people-mockup.html](wave5-people-mockup.html). It loads the Tailwind Play CDN, so open it in a browser. The real build uses the standalone CLI (see "Tailwind" below). Names and numbers in the mockup are made up.
 - **Tailwind covers the whole admin:** People, the profile page, Health, Pair, Agents, Audit, Login and Setup. One look, one generated `style.css`.
-- **No review or approval flow.** Agent changes are already approved by the owner in the agent's own app, and `/audit` is where the owner checks them.
+- **No review or approval flow.** Agent changes are already approved by the admin in the agent's own app, and `/audit` is where the admin checks them.
 - **Speed first:** the indexes and `PeopleList` land before the UI work. Today `/people` runs one query set per chat (thousands of statements) and renders every chat in a single page of about 1 MB. That takes seconds on the Pi, and longer during backfill.
 
 **Agent vocabulary:** two MCP tools change tiers.
 - **`demote`** lowers a tier. Any agent can use it.
-- **`promote`** raises a tier. Only agents with **May promote** (`agents.can_promote`) can use it. It is capped at `known` and never overrides a tier the owner set.
-- The owner approves promotions in the Duet chat. This UI shows agent changes as a passive hint and doesn't ask for a second approval. Agent actions are audited on `/audit`.
+- **`promote`** raises a tier. Only agents with **May promote** (`agents.can_promote`) can use it. It is capped at `known` and never overrides a tier the admin set.
+- The admin approves promotions in the Duet chat. This UI shows agent changes as a passive hint and doesn't ask for a second approval. Agent actions are audited on `/audit`.
 
 ## The stories
 1. Pick my inner circle.
@@ -39,8 +39,8 @@ There is no review or approval flow.
 - **Agent changes** show a muted **↑** or **↓** next to the pill. Its `title` reads, for example, "Promoted by claude-desktop yesterday. Automatic: real." The why line reads `claude-desktop: "their reason"`. Nothing else marks them.
 - **One-click fix:** on hover or focus (`group-hover` / `group-focus-within`), the other tiers appear next to the pill.
 - **Bulk:** row checkboxes appear on hover. Once any row is checked (`group-has-[:checked]`), one line appears: `N selected · Set to inner known real unknown spam · automatic`.
-- **Why link:** clicking a reason opens **All**, filtered to that reason, with a removable chip such as "Not saved, never replied · 200 ×". This is how the owner checks a rule, and how they change many chats by rule (filter, check rows, set).
-- **Inner tab suggestions:** known or real chats the owner replied in and that were active in the last 30 days. They're ranked by the owner's own messages in those 30 days ("214 sent · 30d"), and each has a **+ inner** button.
+- **Why link:** clicking a reason opens **All**, filtered to that reason, with a removable chip such as "Not saved, never replied · 200 ×". This is how the admin checks a rule, and how they change many chats by rule (filter, check rows, set).
+- **Inner tab suggestions:** known or real chats the admin replied in and that were active in the last 30 days. They're ranked by the admin's own messages in those 30 days ("214 sent · 30d"), and each has a **+ inner** button.
 
 ### `/people/{jid}`: a profile
 - **Header:**
@@ -67,9 +67,9 @@ There is no review or approval flow.
 - There's no queue walking: no Next button and no Save & next. The "← Active" link returns to the list.
 
 ### Behaviour
-- **Picking automatic clears the label.** That's also how the owner reverses an agent's change, if they ever want to.
+- **Picking automatic clears the label.** That's also how the admin reverses an agent's change, if they ever want to.
 - **Confirmation follows risk:** a confirmation page appears only when a bulk change raises any tier. Single changes apply at once.
-- **Undo after every owner change.** `ApplyTiers` writes `prev` and `batch` into each audit row. The flash's Undo calls `UndoBatch`, which restores `prev`. A single change is a batch of one.
+- **Undo after every admin change.** `ApplyTiers` writes `prev` and `batch` into each audit row. The flash's Undo calls `UndoBatch`, which restores `prev`. A single change is a batch of one.
 - **Why keys** come from `trust.Reason(facts)`, which sits next to `DefaultTier`:
 
   | Key | Short text |
@@ -80,10 +80,10 @@ There is no review or approval flow.
   | `group.created` | You created it |
   | `group.posted` | You posted here |
   | `group.none` | You never posted |
-  | `owner` | Set by you |
+  | `admin` | Set by you |
   | `agent` | {agent}: "reason" |
 
-  The why filter on All also accepts `owner` and `agent`.
+  The why filter on All also accepts `admin` and `agent`.
 - **The single ⚠, in priority order** (all of them go in `title`):
   1. Foreign number, not saved, at real or higher.
   2. Name differs from the saved name, at known or higher.
@@ -95,7 +95,7 @@ There is no review or approval flow.
   - "**claude-desktop** promoted **Casey Sample** real → known: 'colleague, talks daily'"
   - "**you** set **+44 7700 900123** unknown → spam"
   - "**you** reset **Mom** to automatic"
-- The before tier comes from `prev`, which owner writes record in v1. Agent writes have no `prev` yet, so those rows show "→ known" until `SetLabel` records it too (see Later).
+- The before tier comes from `prev`, which admin writes record in v1. Agent writes have no `prev` yet, so those rows show "→ known" until `SetLabel` records it too (see Later).
 - Names are resolved with one `DisplayName` lookup per row on a 50-row page, or a single `IN` query.
 
 ### Cut in v4
@@ -130,7 +130,7 @@ No new tables.
 |---|---|
 | `PeopleList(ctx, q)` | The perf report's §3 query, without `common_groups`. One statement over all chats, about 3.5 ms on the Mac and an estimated 20–40 ms on the Pi. Tier, why, tab counts, the Active/why filters and the 50-row slice are computed in Go with `trust.DefaultTier`. |
 | `PageCounts(ctx, jids)` | One grouped `UNION ALL` statement for the 50 or fewer visible rows: groups in common for DMs, member counts for groups. |
-| `OwnerMessageCounts(ctx, jids, since)` | One grouped query, Inner tab only. |
+| `AdminMessageCounts(ctx, jids, since)` | One grouped query, Inner tab only. |
 | `ApplyTiers(ctx, changes) (batch, err)` | One transaction. Each audit row gets `prev` and `batch`. |
 | `UndoBatch(ctx, batch)` | Restores `prev` through `ApplyTiers`. It refuses if a chat has changed since. |
 | `AuditLog(ctx, before, limit, actions...)` | The existing function, plus an optional action filter for the Audit page's tier filter. |
@@ -182,7 +182,7 @@ If time runs short, cut the Inner ranking first (fall back to last activity), th
 4. [ ] `/people`: Active, Inner and All tabs, search, why-link filter, rows (why, ⚠, pill, muted ↑/↓), hover tiers.
 5. [ ] Bulk bar via `group-has-[:checked]`, with a confirm page when a bulk change raises a tier.
 6. [ ] `ApplyTiers` and `UndoBatch`, with a "Saved · Undo" flash.
-7. [ ] Inner suggestions (`OwnerMessageCounts`).
+7. [ ] Inner suggestions (`AdminMessageCounts`).
 8. [ ] Profile page: header with pill and source, Trust radio list (Save appears only on change), Details, `<details>` blocks.
 9. [ ] Audit "Tier changes" filter with readable rows.
 10. [ ] `make css` with the CSS committed, and CI checks that it is up to date.
@@ -196,8 +196,8 @@ If time runs short, cut the Inner ranking first (fall back to last activity), th
   - The tier pill became the control.
   - Confirmation now follows risk, with exact undo.
   - Split into v1 and Later; the perf plan merged in.
-- **v3, the owner's "too heavy":** moved to Tailwind and cut the sidebar, legends and badges. Took four render passes.
-- **v4, owner feedback:**
+- **v3, the admin's "too heavy":** moved to Tailwind and cut the sidebar, legends and badges. Took four render passes.
+- **v4, admin feedback:**
   - The detail page is now a **profile** with a calm Trust radio list, and Save appears only after a change.
   - **Agent changes need no second approval:** they get a passive ↑/↓ and are audited on `/audit`.
   - **The review concept is gone,** along with the `reviewed` table.

@@ -17,10 +17,10 @@ func TestDefaultTier(t *testing.T) {
 	}{
 		{"saved person", model.Facts{Saved: true}, model.TierKnown},
 		{"saved person, also replied", model.Facts{Saved: true, Replied: true}, model.TierKnown},
-		{"unsaved person, owner replied", model.Facts{Replied: true}, model.TierReal},
+		{"unsaved person, admin replied", model.Facts{Replied: true}, model.TierReal},
 		{"unsaved person, never replied", model.Facts{}, model.TierUnknown},
-		{"group created by owner", model.Facts{IsGroup: true, CreatedByMe: true}, model.TierReal},
-		{"group owner posted in", model.Facts{IsGroup: true, Replied: true}, model.TierReal},
+		{"group created by admin", model.Facts{IsGroup: true, CreatedByMe: true}, model.TierReal},
+		{"group admin posted in", model.Facts{IsGroup: true, Replied: true}, model.TierReal},
 		{"other group", model.Facts{IsGroup: true}, model.TierUnknown},
 		{"muted and archived saved person", model.Facts{Saved: true, Muted: true, Archived: true}, model.TierKnown},
 		{"muted unknown group", model.Facts{IsGroup: true, Muted: true}, model.TierUnknown},

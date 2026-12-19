@@ -40,8 +40,8 @@ type Person struct {
 	NoteCount    int
 	Auto         model.Tier // trust.DefaultTier(Facts)
 	Tier         model.Tier // effective: the label's tier, else Auto
-	Why          string     // trust.Reason key, or trust.ReasonOwner / ReasonAgent when labelled
-	Sent         int        // priority suggestions only: the owner's messages in the ActiveWindow
+	Why          string     // trust.Reason key, or trust.ReasonAdmin / ReasonAgent when labelled
+	Sent         int        // priority suggestions only: the admin's messages in the ActiveWindow
 }
 
 func (p Person) JID() string { return p.Facts.JID }
@@ -65,11 +65,11 @@ func (s *Store) PeopleList(ctx context.Context, q PeopleQuery) (People, error) {
 	if q.Now.IsZero() {
 		q.Now = time.Now()
 	}
-	owner, err := s.Owner(ctx)
+	admin, err := s.Admin(ctx)
 	if err != nil {
 		return out, err
 	}
-	all, err := s.people(ctx, phoneOf(owner))
+	all, err := s.people(ctx, phoneOf(admin))
 	if err != nil {
 		return out, err
 	}
@@ -116,7 +116,7 @@ func (s *Store) PeopleList(ctx context.Context, q PeopleQuery) (People, error) {
 }
 
 // people is the one statement: every chat with its facts and label, newest activity first.
-func (s *Store) people(ctx context.Context, ownerPhone string) ([]Person, error) {
+func (s *Store) people(ctx context.Context, adminPhone string) ([]Person, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT c.jid, c.is_group,
 		COALESCE(NULLIF(c.name,''), NULLIF(ct.saved_name,''), NULLIF(ct.business_name,''), NULLIF(ct.push_name,''), ''),
 		c.created_by_me, c.muted, c.archived, c.last_activity,
@@ -149,7 +149,7 @@ func (s *Store) people(ctx context.Context, ownerPhone string) ([]Person, error)
 		f.IsGroup, f.CreatedByMe, f.Muted, f.Archived, f.Replied = g == 1, cbm == 1, mu == 1, ar == 1, replied == 1
 		f.FirstSeen, p.LastActivity = fromUnix(first), fromUnix(last)
 		if !f.IsGroup {
-			f.Phone, f.OwnerPhone = phoneOf(f.JID), ownerPhone
+			f.Phone, f.AdminPhone = phoneOf(f.JID), adminPhone
 			f.Saved = f.SavedName != ""
 		} else {
 			f.SavedName, f.PushName = "", ""
@@ -163,9 +163,9 @@ func (s *Store) people(ctx context.Context, ownerPhone string) ([]Person, error)
 			if err != nil {
 				return nil, err
 			}
-			p.Label = &model.Label{JID: f.JID, Tier: t, Source: lSource.String, SetBy: lSetBy.String, Reason: lReason.String, SetAt: fromUnix(lAt.Int64)}
-			p.Tier, p.Why = t, trust.ReasonOwner
-			if p.Label.Source == "agent" {
+			p.Label = &model.Label{JID: f.JID, Tier: t, Source: model.LabelSource(lSource.String), SetBy: lSetBy.String, Reason: lReason.String, SetAt: fromUnix(lAt.Int64)}
+			p.Tier, p.Why = t, trust.ReasonAdmin
+			if p.Label.Source == model.SourceAgent {
 				p.Why = trust.ReasonAgent
 			}
 		}
@@ -174,13 +174,13 @@ func (s *Store) people(ctx context.Context, ownerPhone string) ([]Person, error)
 	return out, rows.Err()
 }
 
-// rankSuggestions orders priority candidates by the owner's messages since, keeping MaxSuggest.
+// rankSuggestions orders priority candidates by the admin's messages since, keeping MaxSuggest.
 func (s *Store) rankSuggestions(ctx context.Context, cand []Person, since time.Time) ([]Person, error) {
 	jids := make([]string, len(cand))
 	for i, p := range cand {
 		jids[i] = p.JID()
 	}
-	sent, err := s.OwnerMessageCounts(ctx, jids, since)
+	sent, err := s.AdminMessageCounts(ctx, jids, since)
 	if err != nil {
 		return nil, err
 	}
@@ -191,9 +191,9 @@ func (s *Store) rankSuggestions(ctx context.Context, cand []Person, since time.T
 	return cand[:min(len(cand), MaxSuggest)], nil
 }
 
-// OwnerMessageCounts counts the owner's own messages per chat since a time, in one grouped
+// AdminMessageCounts counts the admin's own messages per chat since a time, in one grouped
 // statement (index-only on messages_chat_from_me). Chats with none are absent.
-func (s *Store) OwnerMessageCounts(ctx context.Context, jids []string, since time.Time) (map[string]int, error) {
+func (s *Store) AdminMessageCounts(ctx context.Context, jids []string, since time.Time) (map[string]int, error) {
 	out := map[string]int{}
 	if len(jids) == 0 {
 		return out, nil

@@ -23,7 +23,7 @@ func seed(t *testing.T, st *store.Store) {
 	t.Helper()
 	ctx := context.Background()
 	for _, err := range []error{
-		st.SetOwner(ctx, "15555550100@s.whatsapp.net"),
+		st.SetAdmin(ctx, "15555550100@s.whatsapp.net"),
 		st.UpsertContact(ctx, model.Contact{JID: pSaved, SavedName: "Alice Example"}),
 		st.UpsertContact(ctx, model.Contact{JID: pStranger, PushName: "Erin <b>bold</b>"}),
 		st.UpsertChat(ctx, model.Chat{JID: pGroup, Name: "Building 12", IsGroup: true}),
@@ -160,7 +160,7 @@ func TestAuditTierFilter(t *testing.T) {
 	if err := st.SetLabel(ctx, model.Label{JID: pSaved, Tier: model.TierReal, Source: "agent", SetBy: "test-agent", Reason: "colleague"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.ApplyTiers(ctx, []store.TierChange{{JID: pStranger, Label: &model.Label{Tier: model.TierSpam, Source: "owner", SetBy: "owner"}}}); err != nil {
+	if _, err := st.ApplyTiers(ctx, []store.TierChange{{JID: pStranger, Label: &model.Label{Tier: model.TierSpam, Source: "admin", SetBy: "admin"}}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.ApplyTiers(ctx, []store.TierChange{{JID: pSaved}}); err != nil {
