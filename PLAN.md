@@ -24,10 +24,10 @@ Working name; rename before the first public push. Status: plan, not built. As o
 | Ping timing | **Batched + priority,** driven by the chat's trust tier (see Pings) | Pinging on every message is noisy and costly |
 | Trust | **Tiers on chats (DMs and groups) and on senders.** Safe rule-based defaults; agents refine them through MCP but can only move them *down*; moving *up* only happens in the admin UI | "The agent is the brain, defaults are safe." An injected message can't whitelist its sender |
 | Untrusted content | **Tiered visibility:** full text for close and known people, quoted and defanged for real-but-unknown people, metadata only for spam | Main prompt-injection defense |
-| Redaction | **None.** Phase 0 checks whether OTP and verification messages even reach a linked device | The owner's call; WhatsApp may already keep codes off companion devices (to verify) |
+| Redaction | **None.** Phase 0 checks whether OTP and verification messages even reach a linked device | The admin's call; WhatsApp may already keep codes off companion devices (to verify) |
 | Media | **Full, raw:** images, audio, video and documents as MCP content, so the agent transcribes or decodes them itself. Same tier rules as text | Agents are better at this than any built-in pipeline |
 | Deletes and edits | **Simplest:** an edit overwrites the stored text; "delete for everyone" blanks it and leaves a tombstone. Everything else is kept indefinitely. Media isn't stored; it's downloaded on demand | Least code; text is only MBs a year |
-| Owner interface | **Small local web UI** on its own port, never published by the tunnel, with a password set on first run | "Easy interface" without a CLI |
+| Admin interface | **Small local web UI** on its own port, never published by the tunnel, with a password set on first run | "Easy interface" without a CLI |
 | Agent access | **One token per agent, each with a tier ceiling** and an optional list of excluded chats; revoke one without touching the others | Different agents deserve different reach |
 
 ## Research (2026-12-18)
@@ -45,7 +45,7 @@ WhatsApp servers
 ┌────▼─────────────────────────── wa-readonly-mcp (one Go binary) ───────────────┐
 │ ingest ─► store (SQLite: chats, messages, contacts, media refs)               │
 │    │                                                                           │
-│    └─► trust engine (defaults + owner overrides + agent demotions)            │
+│    └─► trust engine (defaults + admin overrides + agent demotions)            │
 │           │                                                                    │
 │           └─► event outbox ─► batcher (tier rules) ─► webhook sender (HMAC)   │
 │                                                                                │
@@ -181,7 +181,7 @@ Each phase ends with something that works on its own.
 ## Open questions
 
 - Phase 0 answers (live link, 2026-12-18):
-  - **History depth:** the first link's history sync is deep. On the owner's account it reached back about 5.5 years, with 200k+ messages over roughly 970 chats. The messages are stored but never ping.
+  - **History depth:** the first link's history sync is deep. On the admin's account it reached back about 5.5 years, with 200k+ messages over roughly 970 chats. The messages are stored but never ping.
   - **Contact names:** they arrive through the app-state contact sync (774 saved names); people who aren't saved show only their WhatsApp name.
   - **Phone numbers behind hidden `@lid` senders:** all of them mapped.
   - **Mute state:** it's carried only in app state. It needs `EmitAppStateEventsOnFullSync`, and was fixed after it showed 0 muted chats.

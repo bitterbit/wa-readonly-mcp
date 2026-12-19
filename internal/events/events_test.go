@@ -22,7 +22,7 @@ import (
 
 // Fixture chats (fixtures/synthetic.json) and the tier trust gives them.
 const (
-	friends  = "120363000000000001@g.us"     // priority (owner label)
+	friends  = "120363000000000001@g.us"     // priority (admin label)
 	carol    = "15555550103@s.whatsapp.net"  // known DM
 	building = "120363000000000002@g.us"     // real group
 	spamDM   = "447700900666@s.whatsapp.net" // spam (label)

@@ -6,7 +6,7 @@ You implement `internal/wa`: whatsmeow as a **receive-only** linked companion de
 
 - `internal/wa/**` only.
 - **Don't edit** `internal/model`, `internal/store`, `cmd/`, `scripts/` or other packages. If the contract is wrong or missing something, stop and say exactly what you need in your final note.
-- **Never pair or connect to WhatsApp yourself.** There's no QR scan available to you, and the owner's real account must not be touched by an unattended agent. The lead runs the live check with the owner after you finish. You work from the whatsmeow source (in the Go module cache) and `cmd/spike/main.go`, which already pairs and logs event shapes.
+- **Never pair or connect to WhatsApp yourself.** There's no QR scan available to you, and the admin's real account must not be touched by an unattended agent. The lead runs the live check with the admin after you finish. You work from the whatsmeow source (in the Go module cache) and `cmd/spike/main.go`, which already pairs and logs event shapes.
 
 ## The read-only rule (non-negotiable)
 
@@ -22,14 +22,14 @@ Never call `SendMessage`, `SendPeerMessage`, `SendPresence`, `SendChatPresence`,
 
 **`Run(ctx)`**:
 - No session: get the QR channel and keep refreshing codes until paired (re-request after a timeout, with a short pause). Expose the current code via `Status().QRCode`, and also write it as `<dir of DBPath>/qr.png` (0600, deleted once paired) using `github.com/skip2/go-qrcode`, plus a log line saying where it is. The admin UI will show it later.
-- Connected: `SetOwner(own JID without device part)`. `GetJoinedGroups` → `UpsertChat` (name, is_group, `CreatedByMe` when the group's owner is us) and `SetGroupMembers`. Then the contact sync below.
+- Connected: `SetAdmin(own JID without device part)`. `GetJoinedGroups` → `UpsertChat` (name, is_group, `CreatedByMe` when the group's admin is us) and `SetGroupMembers`. Then the contact sync below.
 - Auto-reconnect on (default). On `LoggedOut`: Status shows `NeedsQR`, and pairing starts again.
 - Return when ctx is done (disconnect cleanly).
 
 **Events → Sink**:
 - `*events.Message`:
   - **Ignore:** status broadcast, newsletters/channels, reactions, and protocol messages other than edit and revoke.
-  - **Map to `model.Message`:** kind; text or caption; `MediaRef` from the media message's DirectPath, MediaKey, FileSHA256, FileEncSHA256, FileLength, Mimetype, Seconds, PTT and FileName; `ReplyToWA` from ContextInfo.StanzaID; `MentionsMe` if MentionedJID contains the owner, or the quoted participant is the owner.
+  - **Map to `model.Message`:** kind; text or caption; `MediaRef` from the media message's DirectPath, MediaKey, FileSHA256, FileEncSHA256, FileLength, Mimetype, Seconds, PTT and FileName; `ReplyToWA` from ContextInfo.StanzaID; `MentionsMe` if MentionedJID contains the admin, or the quoted participant is the admin.
   - **Edits** (`IsEdit`, or ProtocolMessage MESSAGE_EDIT) → `EditMessage`. **Revoke** → `DeleteMessage`.
   - **Other content** (polls, locations, contact cards) → `KindOther` with a short description as text.
 - `*events.HistorySync`: each conversation:
@@ -44,7 +44,7 @@ Never call `SendMessage`, `SendPeerMessage`, `SendPresence`, `SendChatPresence`,
 
 **`Download(ctx, ref)`**: `cli.DownloadMediaWithPath` with the ref's fields and the media type from the MIME type. On failure (expired media and so on), return the error. **Never** send a media retry request.
 
-**`Status()`**: Connected, NeedsQR, QRCode, OwnerJID, LastMessageAt, Mode "live", Version. Safe for concurrent use.
+**`Status()`**: Connected, NeedsQR, QRCode, AdminJID, LastMessageAt, Mode "live", Version. Safe for concurrent use.
 
 ## Acceptance
 

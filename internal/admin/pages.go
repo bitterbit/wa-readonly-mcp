@@ -353,7 +353,7 @@ func (s *server) auditPage(w http.ResponseWriter, r *http.Request) {
 	kind := r.URL.Query().Get("kind")
 	var actions []string
 	if kind == "tiers" {
-		actions = []string{"label", "label.clear"}
+		actions = []string{model.ActionLabel, model.ActionLabelClear}
 	} else {
 		kind = ""
 	}
@@ -365,7 +365,7 @@ func (s *server) auditPage(w http.ResponseWriter, r *http.Request) {
 	rows := make([]auditRow, len(entries))
 	for i, e := range entries {
 		rows[i] = auditRow{AuditEntry: e, DetailText: string(e.Detail)}
-		if e.Action == "label" || e.Action == "label.clear" {
+		if e.Action == model.ActionLabel || e.Action == model.ActionLabelClear {
 			if rows[i].Tier, err = s.tierLine(ctx, e); err != nil {
 				s.fail(w, err)
 				return
@@ -389,7 +389,7 @@ func (s *server) tierLine(ctx context.Context, e model.AuditEntry) (*tierLine, e
 		return nil, nil // an unreadable detail shows as raw JSON
 	}
 	l := &tierLine{Actor: e.Actor, JID: e.Target, Verb: "set"}
-	if e.Actor == "owner" {
+	if e.Actor == model.ActorAdmin {
 		l.Actor = "you"
 	}
 	if l.Name, err = s.name(ctx, e.Target); err != nil {
@@ -398,7 +398,7 @@ func (s *server) tierLine(ctx context.Context, e model.AuditEntry) (*tierLine, e
 	if a.Prev != nil {
 		l.From = a.Prev.Tier.String()
 	}
-	if e.Action == "label.clear" {
+	if e.Action == model.ActionLabelClear {
 		l.Verb = "reset"
 		return l, nil
 	}
@@ -406,7 +406,7 @@ func (s *server) tierLine(ctx context.Context, e model.AuditEntry) (*tierLine, e
 		return nil, nil
 	}
 	l.To, l.Reason = a.Label.Tier.String(), a.Label.Reason
-	if a.Label.Source == "agent" && a.Prev != nil && a.Prev.Tier != a.Label.Tier {
+	if a.Label.Source == model.SourceAgent && a.Prev != nil && a.Prev.Tier != a.Label.Tier {
 		l.Verb = map[bool]string{true: "promoted", false: "demoted"}[a.Label.Tier > a.Prev.Tier]
 	}
 	if l.From == l.To {

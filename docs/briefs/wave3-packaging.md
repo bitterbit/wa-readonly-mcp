@@ -48,4 +48,4 @@ You make the server easy to run on a Raspberry Pi 3 B+ (64-bit OS, 908 MB RAM) o
 
 ## Done
 
-Commit on your branch. Final message: what you built, image size, acceptance results, deviations, open risks, and the exact steps the owner runs on the Pi.
+Commit on your branch. Final message: what you built, image size, acceptance results, deviations, open risks, and the exact steps the admin runs on the Pi.

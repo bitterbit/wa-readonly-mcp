@@ -11,8 +11,8 @@ import (
 
 var _ model.Sink = (*Store)(nil)
 
-func (s *Store) SetOwner(ctx context.Context, ownerJID string) error {
-	return s.SetKV(ctx, "owner_jid", ownerJID)
+func (s *Store) SetAdmin(ctx context.Context, adminJID string) error {
+	return s.SetKV(ctx, keyAdminJID, adminJID)
 }
 
 // UpsertChat creates or updates a chat. Empty Name keeps the stored name.

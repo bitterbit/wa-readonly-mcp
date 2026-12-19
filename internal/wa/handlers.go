@@ -19,11 +19,11 @@ func (c *Client) handler(ctx context.Context, cli *whatsmeow.Client, loggedOut c
 	return func(evt any) {
 		switch e := evt.(type) {
 		case *events.Connected:
-			owner := cli.Store.ID.ToNonAD()
-			c.update(func(s *model.Status) { s.Connected, s.NeedsQR, s.OwnerJID = true, false, owner.String() })
+			admin := cli.Store.ID.ToNonAD()
+			c.update(func(s *model.Status) { s.Connected, s.NeedsQR, s.AdminJID = true, false, admin.String() })
 			slog.Info("wa: connected")
-			if err := c.sink.SetOwner(ctx, owner.String()); err != nil {
-				slog.Warn("wa: set owner", "err", err)
+			if err := c.sink.SetAdmin(ctx, admin.String()); err != nil {
+				slog.Warn("wa: set admin", "err", err)
 			}
 			go func() {
 				c.syncGroups(ctx, cli)
@@ -39,7 +39,7 @@ func (c *Client) handler(ctx context.Context, cli *whatsmeow.Client, loggedOut c
 		case *events.Disconnected, *events.StreamReplaced:
 			c.update(func(s *model.Status) { s.Connected = false })
 		case *events.LoggedOut:
-			c.update(func(s *model.Status) { s.Connected, s.NeedsQR, s.OwnerJID = false, true, "" })
+			c.update(func(s *model.Status) { s.Connected, s.NeedsQR, s.AdminJID = false, true, "" })
 			select {
 			case loggedOut <- struct{}{}:
 			default:
@@ -72,14 +72,14 @@ func (c *Client) ingest(ctx context.Context, cli *whatsmeow.Client, e *events.Me
 	if cli.Store.ID == nil {
 		return
 	}
-	owner := cli.Store.ID.ToNonAD()
-	o, m := toModel(e, ownerMatcher(owner, cli.Store.GetLID()))
+	admin := cli.Store.ID.ToNonAD()
+	o, m := toModel(e, adminMatcher(admin, cli.Store.GetLID()))
 	if o == opSkip || (history && o != opAdd) {
 		return
 	}
 
 	info := e.Info
-	sender := owner
+	sender := admin
 	if !info.IsFromMe {
 		sender = pn(ctx, cli, info.Sender, info.SenderAlt)
 	}
@@ -165,7 +165,7 @@ func (c *Client) syncGroups(ctx context.Context, cli *whatsmeow.Client) {
 		slog.Warn("wa: listing groups", "err", err)
 		return
 	}
-	isMe := ownerMatcher(cli.Store.ID.ToNonAD(), cli.Store.GetLID())
+	isMe := adminMatcher(cli.Store.ID.ToNonAD(), cli.Store.GetLID())
 	for _, g := range groups {
 		createdByMe := isMe(g.OwnerJID.String()) || isMe(g.OwnerPN.String())
 		c.updateChat(ctx, g.JID.String(), func(ch *model.Chat) {
@@ -213,7 +213,7 @@ func (c *Client) syncContact(ctx context.Context, cli *whatsmeow.Client, jid typ
 	c.upsertContact(ctx, toContact(pn(ctx, cli, jid, types.EmptyJID), ci))
 }
 
-// toContact keeps SavedName empty for people not in the owner's address book.
+// toContact keeps SavedName empty for people not in the admin's address book.
 func toContact(jid types.JID, ci types.ContactInfo) model.Contact {
 	saved := ci.FullName
 	if saved == "" {

@@ -23,7 +23,7 @@ import (
 // tierNames is the ladder as strings, most trusted first.
 var tierNames = []string{"priority", "known", "real", "unknown", "spam"}
 
-// whyTexts are the short texts for why keys (trust.Reason, owner and agent).
+// whyTexts are the short texts for why keys (trust.Reason, admin and agent).
 var whyTexts = map[string]string{
 	trust.ReasonSaved:        "Saved in contacts",
 	trust.ReasonReplied:      "You replied, not saved",
@@ -31,7 +31,7 @@ var whyTexts = map[string]string{
 	trust.ReasonGroupCreated: "You created it",
 	trust.ReasonGroupPosted:  "You posted here",
 	trust.ReasonGroupNone:    "You never posted",
-	trust.ReasonOwner:        "Set by you",
+	trust.ReasonAdmin:        "Set by you",
 	trust.ReasonAgent:        "Set by an agent",
 }
 
@@ -73,7 +73,7 @@ func makeRow(p store.Person, counts map[string]int) listRow {
 			r.Others = append(r.Others, t)
 		}
 	}
-	if l := p.Label; l != nil && l.Source == "agent" && l.Tier != p.Auto {
+	if l := p.Label; l != nil && l.Source == model.SourceAgent && l.Tier != p.Auto {
 		verb := "Promoted"
 		r.Arrow = "↑"
 		if l.Tier < p.Auto {
@@ -334,7 +334,7 @@ func (s *server) setTier(w http.ResponseWriter, r *http.Request) {
 	for i, j := range clean {
 		changes[i].JID = j
 		if target != model.TierUnset {
-			changes[i].Label = &model.Label{Tier: target, Source: "owner", SetBy: "owner", Reason: reason}
+			changes[i].Label = &model.Label{Tier: target, Source: model.SourceAdmin, SetBy: model.ActorAdmin, Reason: reason}
 		}
 	}
 	batch, err := s.d.Store.ApplyTiers(ctx, changes)
@@ -351,7 +351,7 @@ func (s *server) setTier(w http.ResponseWriter, r *http.Request) {
 
 // withoutNoOps drops the chats a change to target (unset: automatic) would leave as they are,
 // and returns how many it dropped. Setting a chat's current tier again is a no-op, even if
-// that tier is automatic today: pinning it adds nothing the owner can see.
+// that tier is automatic today: pinning it adds nothing the admin can see.
 func (s *server) withoutNoOps(ctx context.Context, jids []string, target model.Tier) ([]string, int, error) {
 	var keep []string
 	for _, j := range jids {
@@ -467,8 +467,8 @@ func (s *server) personPage(w http.ResponseWriter, r *http.Request) {
 	auto, why := trust.DefaultTier(f), trust.Reason(f)
 	tier, source := auto, "automatic"
 	if label != nil {
-		tier, why, source = label.Tier, trust.ReasonOwner, "set by you"
-		if label.Source == "agent" {
+		tier, why, source = label.Tier, trust.ReasonAdmin, "set by you"
+		if label.Source == model.SourceAgent {
 			why, source = trust.ReasonAgent, "set by "+label.SetBy
 		}
 	}

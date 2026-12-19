@@ -9,15 +9,24 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/bitterbit/wa-readonly-mcp/internal/model"
 )
 
 //go:embed schema.sql
 var schema string
 
 const schemaVersion = "1"
+
+// kv keys.
+const (
+	keySchemaVersion = "schema_version"
+	keyAdminJID      = "admin_jid"
+)
 
 type Store struct {
 	db *sql.DB
@@ -44,7 +53,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{db: db}
-	if err := s.SetKV(context.Background(), "schema_version", schemaVersion); err != nil {
+	if err := s.SetKV(context.Background(), keySchemaVersion, schemaVersion); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -92,7 +101,45 @@ func applySchema(db *sql.DB) error {
 			return fmt.Errorf("rename inner to priority: %w", err)
 		}
 	}
+	// "owner" was renamed "admin". The old labels table's CHECK allows only "owner", so it is rebuilt.
+	var ddl string
+	if err := db.QueryRow(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'labels'`).Scan(&ddl); err != nil {
+		return fmt.Errorf("rename owner to admin: %w", err)
+	}
+	if strings.Contains(ddl, "'owner'") {
+		if err := renameOwner(db); err != nil {
+			return fmt.Errorf("rename owner to admin: %w", err)
+		}
+	}
 	return nil
+}
+
+// renameOwner rewrites "owner" as "admin" in labels, audit rows (actor and label JSON) and the kv key.
+func renameOwner(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`ALTER TABLE labels RENAME TO labels_old`, nil},
+		{schema, nil}, // creates the new labels table
+		{`INSERT INTO labels SELECT jid, tier, CASE source WHEN 'owner' THEN ? ELSE source END,
+			CASE set_by WHEN 'owner' THEN ? ELSE set_by END, reason, set_at FROM labels_old`, []any{model.SourceAdmin, model.ActorAdmin}},
+		{`DROP TABLE labels_old`, nil},
+		{`UPDATE audit SET actor = ? WHERE actor = 'owner'`, []any{model.ActorAdmin}},
+		{`UPDATE audit SET detail = replace(replace(detail, '"source":"owner"', '"source":"admin"'), '"set_by":"owner"', '"set_by":"admin"')
+			WHERE detail LIKE '%"owner"%'`, nil},
+		{`UPDATE kv SET key = ? WHERE key = 'owner_jid'`, []any{keyAdminJID}},
+	} {
+		if _, err := tx.Exec(q.sql, q.args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -116,8 +163,8 @@ func (s *Store) SetKV(ctx context.Context, key, value string) error {
 	return err
 }
 
-// Owner returns the owner's JID ("" until paired or replayed).
-func (s *Store) Owner(ctx context.Context) (string, error) { return s.KV(ctx, "owner_jid") }
+// Admin returns the admin's JID ("" until paired or replayed).
+func (s *Store) Admin(ctx context.Context) (string, error) { return s.KV(ctx, keyAdminJID) }
 
 func unix(t time.Time) int64 {
 	if t.IsZero() {
