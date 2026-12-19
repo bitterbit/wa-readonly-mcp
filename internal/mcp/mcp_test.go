@@ -111,18 +111,19 @@ func (h *harness) everyTool(t *testing.T) []call {
 			call{"get_messages", map[string]any{"chat": c}},
 			call{"get_contact", map[string]any{"jid": c}},
 			call{"search_messages", map[string]any{"query": "the", "chat": c}},
-			call{"annotate", map[string]any{"jid": c, "note": "checked by test"}},
+			call{"annotate", map[string]any{"jid": c, "note": "AGENTCANARY note"}},
 		)
 	}
 	for _, m := range []struct{ chat, wa string }{{friends, "FX004"}, {carol, "FX103"}, {frank, "FX302"}, {spamDM, "FX401"}, {building, "FX204"}, {vip, "FX501"}} {
 		calls = append(calls, call{"get_media", map[string]any{"message_id": h.msgID(t, m.chat, m.wa)}})
 	}
-	calls = append(calls, call{"get_contact", map[string]any{"jid": "15555550104@s.whatsapp.net"}})
+	calls = append(calls, call{"get_contact", map[string]any{"jid": "15555550104@s.whatsapp.net"}}, call{"get_contact", map[string]any{"jid": carol}})
 	// Demote last: it changes what later calls would see.
 	for _, c := range chats {
-		calls = append(calls, call{"demote", map[string]any{"jid": c, "tier": "spam", "reason": "test"}})
+		calls = append(calls, call{"demote", map[string]any{"jid": c, "tier": "spam", "reason": "AGENTCANARY reason"}})
 	}
-	return calls
+	// Now spam: shows the verdict, which must not carry the agent's reason.
+	return append(calls, call{"get_messages", map[string]any{"chat": carol}})
 }
 
 // run makes the call and returns everything the agent got back, as text.
@@ -187,8 +188,10 @@ func TestSpamNeverLeaks(t *testing.T) {
 	sawSpam := false
 	for _, c := range h.everyTool(t) {
 		out, _ := run(t, cs, c)
-		if strings.Contains(out, "SPAMCANARY") {
-			t.Errorf("%s %v leaked SPAMCANARY: %s", c.tool, c.args, out)
+		for _, s := range []string{"SPAMCANARY", "AGENTCANARY"} { // spam text, and agent notes and reasons
+			if strings.Contains(out, s) {
+				t.Errorf("%s %v leaked %s: %s", c.tool, c.args, s, out)
+			}
 		}
 		sawSpam = sawSpam || strings.Contains(out, spamDM)
 	}

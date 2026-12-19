@@ -292,7 +292,7 @@ func newServer(d Deps) *sdk.Server {
 		JID string `json:"jid" jsonschema:"person or chat JID"`
 	}
 	add(s, d, &sdk.Tool{Name: "get_contact", Annotations: readOnly(),
-		Description: "A person (or chat): name, trust tier, plain-language signals and agent notes."},
+		Description: "A person (or chat): name, trust tier and plain-language signals."},
 		func(in contactIn) string { return in.JID },
 		func(ctx context.Context, v *view, in contactIn) (*sdk.CallToolResult, error) {
 			c, ok, err := contactOf(ctx, v, in.JID)
@@ -437,10 +437,10 @@ func newServer(d Deps) *sdk.Server {
 
 	type annotateIn struct {
 		JID  string `json:"jid" jsonschema:"chat or person JID"`
-		Note string `json:"note" jsonschema:"a short note for the admin and other agents (max 500 characters)"`
+		Note string `json:"note" jsonschema:"a short note for the admin (max 500 characters)"`
 	}
 	add(s, d, &sdk.Tool{Name: "annotate",
-		Description: "Attach a note to a chat or person. Notes show in get_contact and the admin UI."},
+		Description: "Attach a note to a chat or person for the admin. Notes show in the admin UI only, never to agents."},
 		func(in annotateIn) string { return in.JID },
 		func(ctx context.Context, v *view, in annotateIn) (*sdk.CallToolResult, error) {
 			_, ok, err := visibleJID(ctx, v, in.JID)
@@ -481,12 +481,11 @@ func visibleJID(ctx context.Context, v *view, jid string) (model.Tier, bool, err
 }
 
 type contactInfo struct {
-	JID     string       `json:"jid"`
-	Name    string       `json:"name,omitempty"`
-	Tier    model.Tier   `json:"tier"`
-	Hidden  bool         `json:"hidden,omitempty"` // below the agent's ceiling: shown only to agents that may promote
-	Signals []string     `json:"signals,omitempty"`
-	Notes   []model.Note `json:"notes,omitempty"`
+	JID     string     `json:"jid"`
+	Name    string     `json:"name,omitempty"`
+	Tier    model.Tier `json:"tier"`
+	Hidden  bool       `json:"hidden,omitempty"` // below the agent's ceiling: shown only to agents that may promote
+	Signals []string   `json:"signals,omitempty"`
 }
 
 // knownJID is visibleJID for agents that may promote: the chat or person must be stored and not
@@ -531,7 +530,7 @@ func hiddenContact(ctx context.Context, v *view, f model.Contact, query string) 
 }
 
 // contactOf is what an agent sees of a person or chat; ok is false if it can't see it.
-// Spam is visible only to spam-ceiling agents, and then without name or notes.
+// Spam is visible only to spam-ceiling agents, and then without a name. Agent notes are never shown.
 func contactOf(ctx context.Context, v *view, jid string) (contactInfo, bool, error) {
 	t, ok, err := visibleJID(ctx, v, jid)
 	if err != nil || !ok {
@@ -551,8 +550,5 @@ func contactOf(ctx context.Context, v *view, jid string) (contactInfo, bool, err
 		return c, false, err
 	}
 	c.Name = v.name(jid, t, raw)
-	if c.Notes, err = st.Notes(ctx, jid); err != nil {
-		return c, false, err
-	}
 	return c, true, nil
 }
