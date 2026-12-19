@@ -104,7 +104,7 @@ One ladder, applied to every **chat** (a DM or a group) and every **sender**:
 | `get_messages(chat, before?, after?, limit)` | Messages, rendered per tier |
 | `search_messages(query, chat?, sender?, since?)` | Full-text search (SQLite FTS5) |
 | `get_media(message_id)` | The raw bytes as MCP image, audio or embedded resource content, with size cap ~20 MB (larger: metadata only). Downloaded on demand; old media may have expired on WhatsApp's servers |
-| `get_contact(id)` / `search_contacts(query)` | Name, tier, signals, notes |
+| `get_contact(id)` / `search_contacts(query)` | Name, tier, signals |
 | `get_status()` | Connected or not, last message time, needs-QR, version |
 | `demote(id, tier, reason)` / `annotate(id, note)` / `promote(id, tier, reason)` (opt-in) | The only writes; they touch trust labels only, never WhatsApp |
 

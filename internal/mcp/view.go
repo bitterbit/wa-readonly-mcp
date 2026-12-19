@@ -112,14 +112,15 @@ func (v *view) render(ctx context.Context, m model.Message) (model.RenderedMessa
 	return trust.Render(in), true, nil
 }
 
-// verdict is the reason on the first spam label among jids.
+// verdict is the owner's reason on the first spam label among jids. An agent's reason is never
+// shown to agents: it would be a hidden channel between them.
 func (v *view) verdict(ctx context.Context, jids ...string) (string, error) {
 	for _, jid := range jids {
 		l, err := v.d.Store.Label(ctx, jid)
 		if err != nil {
 			return "", err
 		}
-		if l != nil && l.Tier == model.TierSpam {
+		if l != nil && l.Tier == model.TierSpam && l.Source == "owner" {
 			return l.Reason, nil
 		}
 	}
