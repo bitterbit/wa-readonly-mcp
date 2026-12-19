@@ -111,10 +111,10 @@ func CanDemote(current, target model.Tier) error {
 	return nil
 }
 
-// MaxPromote is the highest tier an agent may raise anything to. Only the admin sets priority.
-const MaxPromote = model.TierKnown
+// MaxPromote is the highest tier an agent may raise anything to (only agents the admin allowed to promote).
+const MaxPromote = model.TierPriority
 
-var ErrPromote = errors.New("an agent can only raise a tier to real or known, and only above the current one; priority is set by the admin in the admin UI")
+var ErrPromote = errors.New("promote can only raise a tier, to real, known or priority, and only above the current one")
 
 // CanPromote checks an agent's promote request: target must be strictly above current and at most MaxPromote.
 // The caller also checks that the agent is allowed to promote and that the admin didn't set the current tier.

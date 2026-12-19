@@ -35,20 +35,7 @@ func (s *Store) Chat(ctx context.Context, jid string) (c model.Chat, ok bool, er
 
 // Chats returns chats by most recent activity. Callers filter by trust and page with offset.
 func (s *Store) Chats(ctx context.Context, limit, offset int) ([]model.Chat, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+chatCols+` FROM chats ORDER BY last_activity DESC, jid LIMIT ? OFFSET ?`, limit, offset)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []model.Chat
-	for rows.Next() {
-		c, err := scanChat(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
+	return s.chats(ctx, `SELECT `+chatCols+` FROM chats ORDER BY last_activity DESC, jid LIMIT ? OFFSET ?`, limit, offset)
 }
 
 func (s *Store) Contact(ctx context.Context, jid string) (c model.Contact, ok bool, err error) {
@@ -74,6 +61,36 @@ func (s *Store) SearchContacts(ctx context.Context, query string, limit int) ([]
 	for rows.Next() {
 		var c model.Contact
 		if err := rows.Scan(&c.JID, &c.SavedName, &c.PushName, &c.BusinessName); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// SearchGroups matches query against group names, case-insensitively, most recently active first.
+func (s *Store) SearchGroups(ctx context.Context, query string, limit int) ([]model.Chat, error) {
+	like := "%" + strings.ToLower(query) + "%"
+	return s.chats(ctx, `SELECT `+chatCols+` FROM chats WHERE is_group = 1 AND lower(name) LIKE ?
+		ORDER BY last_activity DESC, jid LIMIT ?`, like, limit)
+}
+
+// GroupsOf returns the groups a person is a member of, most recently active first.
+func (s *Store) GroupsOf(ctx context.Context, memberJID string, limit int) ([]model.Chat, error) {
+	return s.chats(ctx, `SELECT `+chatCols+` FROM chats WHERE is_group = 1 AND jid IN
+		(SELECT group_jid FROM group_members WHERE member_jid = ?) ORDER BY last_activity DESC, jid LIMIT ?`, memberJID, limit)
+}
+
+func (s *Store) chats(ctx context.Context, q string, args ...any) ([]model.Chat, error) {
+	rows, err := s.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.Chat
+	for rows.Next() {
+		c, err := scanChat(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, c)
