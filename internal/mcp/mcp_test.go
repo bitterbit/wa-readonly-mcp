@@ -97,6 +97,7 @@ func (h *harness) everyTool(t *testing.T) []call {
 	calls := []call{
 		{"get_updates", nil},
 		{"get_updates", map[string]any{"cursor": "0", "limit": 200}},
+		{"get_updates", map[string]any{"since": "2000-01-01T00:00:00Z", "limit": 200}},
 		{"list_chats", nil},
 		{"get_status", nil},
 		{"search_contacts", map[string]any{"query": "a"}},

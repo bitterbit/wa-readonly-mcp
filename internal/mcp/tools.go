@@ -81,13 +81,33 @@ func newServer(d Deps) *sdk.Server {
 
 	// ---- get_updates ----
 	type updatesIn struct {
-		Cursor string `json:"cursor,omitempty" jsonschema:"the cursor from the previous call; omit to start from the last 24 hours"`
+		Cursor string `json:"cursor,omitempty" jsonschema:"the cursor from the previous call; omit to start from the last 24 hours, or from since"`
+		Since  string `json:"since,omitempty" jsonschema:"look back: messages at or after this RFC 3339 time, metadata only"`
+		Until  string `json:"until,omitempty" jsonschema:"look back: messages before this RFC 3339 time, metadata only"`
 		Limit  int    `json:"limit,omitempty" jsonschema:"max messages (default 50, max 200)"`
 	}
 	add(s, d, &sdk.Tool{Name: "get_updates", Annotations: readOnly(),
 		Description: "New and changed messages since the cursor, filtered and rendered for you, plus the next cursor. " +
-			"If more is true, call again with the new cursor."},
+			"If more is true, call again with the new cursor. " +
+			"With since or until, it looks back over stored messages in that range instead, in the order they were stored, " +
+			"and returns only id, chat, chat_name, is_group, from_me and time for each (read text with get_messages). " +
+			"Page the same way, passing the same since and until with each cursor."},
 		nil, func(ctx context.Context, v *view, in updatesIn) (*sdk.CallToolResult, error) {
+			since, err := parseTime("since", in.Since)
+			if err != nil {
+				return nil, err
+			}
+			until, err := parseTime("until", in.Until)
+			if err != nil {
+				return nil, err
+			}
+			if !since.IsZero() || !until.IsZero() {
+				r, err := between(ctx, d, v.a, since, until, in.Cursor, in.Limit)
+				if err != nil {
+					return nil, err
+				}
+				return jsonResult(r)
+			}
 			r, err := Updates(ctx, d, v.a, in.Cursor, in.Limit)
 			if err != nil {
 				return nil, err
