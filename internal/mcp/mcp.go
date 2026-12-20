@@ -79,15 +79,13 @@ type UpdatesResponse struct {
 // the last event scanned, even when every event was filtered out.
 func Updates(ctx context.Context, d Deps, a model.Agent, cursor string, limit int) (UpdatesResponse, error) {
 	limit = clamp(limit, 50, 200)
-	var after int64
+	after, err := parseCursor(cursor)
+	if err != nil {
+		return UpdatesResponse{}, err
+	}
 	var cutoff time.Time
 	if cursor == "" {
 		cutoff = time.Now().Add(-24 * time.Hour)
-	} else {
-		var err error
-		if after, err = strconv.ParseInt(cursor, 10, 64); err != nil || after < 0 {
-			return UpdatesResponse{}, errors.New("invalid cursor")
-		}
 	}
 	v := newView(d, a)
 	resp := UpdatesResponse{Messages: []model.RenderedMessage{}}
@@ -95,7 +93,7 @@ func Updates(ctx context.Context, d Deps, a model.Agent, cursor string, limit in
 	last := after
 scan:
 	for {
-		evs, err := d.Store.EventsAfter(ctx, last, 200)
+		evs, err := d.Store.EventsAfter(ctx, last, scanPage)
 		if err != nil {
 			return resp, err
 		}
@@ -133,6 +131,83 @@ scan:
 	}
 	resp.Cursor, resp.More = strconv.FormatInt(last, 10), len(next) > 0
 	return resp, nil
+}
+
+// messageMeta is what get_updates returns per message for a time range: who and when, no content.
+type messageMeta struct {
+	ID       int64     `json:"id"`
+	Chat     string    `json:"chat"`
+	ChatName string    `json:"chat_name,omitempty"`
+	IsGroup  bool      `json:"is_group"`
+	FromMe   bool      `json:"from_me"`
+	Time     time.Time `json:"time"`
+}
+
+type rangeResponse struct {
+	Messages []messageMeta `json:"messages"`
+	Cursor   string        `json:"cursor"` // pass back, with the same since and until, to get the next page
+	More     bool          `json:"more"`
+}
+
+// between pages through stored messages with since <= time < until for one agent, as metadata.
+// Each message is rendered first, so visibility and names follow the same rules as get_updates.
+// The cursor is the id of the last message scanned, even when every message was filtered out.
+func between(ctx context.Context, d Deps, a model.Agent, since, until time.Time, cursor string, limit int) (rangeResponse, error) {
+	limit = clamp(limit, 50, 200)
+	last, err := parseCursor(cursor)
+	if err != nil {
+		return rangeResponse{}, err
+	}
+	v := newView(d, a)
+	resp := rangeResponse{Messages: []messageMeta{}}
+scan:
+	for {
+		msgs, err := d.Store.MessagesBetween(ctx, since, until, last, scanPage)
+		if err != nil {
+			return resp, err
+		}
+		if len(msgs) == 0 {
+			break
+		}
+		for _, m := range msgs {
+			if len(resp.Messages) >= limit {
+				break scan
+			}
+			last = m.ID
+			rm, ok, err := v.render(ctx, m)
+			if err != nil {
+				return resp, err
+			}
+			if !ok {
+				continue
+			}
+			c, _, err := d.Store.Chat(ctx, m.ChatJID)
+			if err != nil {
+				return resp, err
+			}
+			resp.Messages = append(resp.Messages, messageMeta{ID: rm.ID, Chat: rm.Chat, ChatName: rm.ChatName, IsGroup: c.IsGroup, FromMe: rm.FromMe, Time: rm.Time})
+		}
+	}
+	next, err := d.Store.MessagesBetween(ctx, since, until, last, 1)
+	if err != nil {
+		return resp, err
+	}
+	resp.Cursor, resp.More = strconv.FormatInt(last, 10), len(next) > 0
+	return resp, nil
+}
+
+// scanPage is how many rows Updates and between read from the store at a time.
+const scanPage = 200
+
+func parseCursor(cursor string) (int64, error) {
+	if cursor == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseInt(cursor, 10, 64)
+	if err != nil || n < 0 {
+		return 0, errors.New("invalid cursor")
+	}
+	return n, nil
 }
 
 // clamp applies a default (for 0 or less) and a maximum to a limit argument.

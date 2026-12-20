@@ -205,6 +205,20 @@ func (s *Store) Messages(ctx context.Context, q MessagesQuery) ([]model.Message,
 	return s.messages(ctx, `SELECT `+msgCols+` FROM messages WHERE `+strings.Join(where, " AND ")+` ORDER BY ts DESC, id DESC LIMIT ?`, append(args, q.Limit)...)
 }
 
+// MessagesBetween returns messages from any chat with since <= time < until (zero = no bound)
+// and id > afterID, in id order. Ids only grow, so afterID is a stable cursor even while old
+// messages arrive from a history sync.
+func (s *Store) MessagesBetween(ctx context.Context, since, until time.Time, afterID int64, limit int) ([]model.Message, error) {
+	where, args := []string{"id > ?"}, []any{afterID}
+	if !since.IsZero() {
+		where, args = append(where, "ts >= ?"), append(args, since.Unix())
+	}
+	if !until.IsZero() {
+		where, args = append(where, "ts < ?"), append(args, until.Unix())
+	}
+	return s.messages(ctx, `SELECT `+msgCols+` FROM messages WHERE `+strings.Join(where, " AND ")+` ORDER BY id LIMIT ?`, append(args, limit)...)
+}
+
 type SearchQuery struct {
 	Query  string // FTS5 query; plain words are ANDed
 	Chat   string // optional
