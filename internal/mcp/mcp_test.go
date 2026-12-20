@@ -286,6 +286,11 @@ func TestPromote(t *testing.T) {
 			t.Errorf("hidden group listed to an agent without promote (%q): %s", q, out)
 		}
 	}
+	for _, q := range []string{"", "%", "_"} {
+		if out := search(on, q); strings.Contains(out, building) {
+			t.Errorf("hidden group listed without a guess at its name (%q): %s", q, out)
+		}
+	}
 	a.ExcludedChats = []string{building}
 	if err := h.st.UpdateAgent(ctx, a); err != nil {
 		t.Fatal(err)

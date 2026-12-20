@@ -317,12 +317,16 @@ func newServer(d Deps) *sdk.Server {
 			"groups you can't see are listed too, marked hidden, with only a name and their tier (never their messages or members): " +
 			"people by the admin's saved name or the number, groups by their name or by a matched person. Pass a hidden JID to promote."},
 		nil, func(ctx context.Context, v *view, in searchContactsIn) (*sdk.CallToolResult, error) {
+			out := []contactInfo{}
+			if strings.TrimSpace(in.Query) == "" {
+				// A blank query would match everyone, and so list hidden groups through their members.
+				return jsonResult(map[string]any{"contacts": out})
+			}
 			limit := clamp(in.Limit, 20, 100)
 			found, err := d.Store.SearchContacts(ctx, in.Query, 1000)
 			if err != nil {
 				return nil, err
 			}
-			out := []contactInfo{}
 			seen := map[string]bool{}
 			var people []string // matched people, whose groups are listed after the name matches
 			for _, f := range found {
