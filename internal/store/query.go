@@ -49,9 +49,10 @@ func (s *Store) Contact(ctx context.Context, jid string) (c model.Contact, ok bo
 
 // SearchContacts matches query against names and the JID (phone number), case-insensitively.
 func (s *Store) SearchContacts(ctx context.Context, query string, limit int) ([]model.Contact, error) {
-	like := "%" + strings.ToLower(query) + "%"
+	like := likeContains(query)
 	rows, err := s.db.QueryContext(ctx, `SELECT jid, saved_name, push_name, business_name FROM contacts
-		WHERE lower(saved_name) LIKE ? OR lower(push_name) LIKE ? OR lower(business_name) LIKE ? OR jid LIKE ?
+		WHERE lower(saved_name) LIKE ? ESCAPE '\' OR lower(push_name) LIKE ? ESCAPE '\'
+		OR lower(business_name) LIKE ? ESCAPE '\' OR jid LIKE ? ESCAPE '\'
 		ORDER BY saved_name = '', saved_name, push_name LIMIT ?`, like, like, like, like, limit)
 	if err != nil {
 		return nil, err
@@ -70,9 +71,14 @@ func (s *Store) SearchContacts(ctx context.Context, query string, limit int) ([]
 
 // SearchGroups matches query against group names, case-insensitively, most recently active first.
 func (s *Store) SearchGroups(ctx context.Context, query string, limit int) ([]model.Chat, error) {
-	like := "%" + strings.ToLower(query) + "%"
-	return s.chats(ctx, `SELECT `+chatCols+` FROM chats WHERE is_group = 1 AND lower(name) LIKE ?
-		ORDER BY last_activity DESC, jid LIMIT ?`, like, limit)
+	return s.chats(ctx, `SELECT `+chatCols+` FROM chats WHERE is_group = 1 AND lower(name) LIKE ? ESCAPE '\'
+		ORDER BY last_activity DESC, jid LIMIT ?`, likeContains(query), limit)
+}
+
+// likeContains is a LIKE pattern for "contains query", case-insensitive, with % and _ matched literally.
+func likeContains(query string) string {
+	q := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.ToLower(query))
+	return "%" + q + "%"
 }
 
 // GroupsOf returns the groups a person is a member of, most recently active first.
@@ -229,7 +235,11 @@ type SearchQuery struct {
 
 // Search runs a full-text search, best match first. Deleted messages never match (their text is blank).
 func (s *Store) Search(ctx context.Context, q SearchQuery) ([]model.Message, error) {
-	where, args := []string{"messages_fts MATCH ?"}, []any{ftsQuery(q.Query)}
+	fts := ftsQuery(q.Query)
+	if fts == "" {
+		return nil, nil // a blank query matches nothing (FTS5 would reject it)
+	}
+	where, args := []string{"messages_fts MATCH ?"}, []any{fts}
 	if q.Chat != "" {
 		where, args = append(where, "m.chat_jid = ?"), append(args, q.Chat)
 	}

@@ -21,6 +21,8 @@ WORKPLAN.md and docs/briefs are build history, not rules.
 
 ## Review focus
 Flag leaks across tiers or ceilings and any bypass of the above.
+Agent tool arguments are untrusted: check what a blank, wildcard (`%` `_`) or huge value returns,
+above all in search and anything that lists hidden items.
 
 KISS is a blocking rule, not a nit. Flag every piece of complexity the change doesn't need: new
 abstractions, options, layers, one-use helpers, defensive code for cases that can't happen. Name the
