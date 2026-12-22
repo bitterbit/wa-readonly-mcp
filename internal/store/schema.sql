@@ -84,7 +84,8 @@ CREATE TABLE IF NOT EXISTS labels (
   source TEXT NOT NULL CHECK (source IN ('admin', 'agent')),
   set_by TEXT NOT NULL,
   reason TEXT NOT NULL DEFAULT '',
-  set_at INTEGER NOT NULL
+  set_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL DEFAULT 0  -- unix seconds; 0 = never. An expired label counts as none.
 );
 
 CREATE TABLE IF NOT EXISTS notes (
@@ -106,7 +107,8 @@ CREATE TABLE IF NOT EXISTS agents (
   webhook_secret TEXT NOT NULL DEFAULT '',
   created_at     INTEGER NOT NULL,
   revoked_at     INTEGER NOT NULL DEFAULT 0,
-  can_promote    INTEGER NOT NULL DEFAULT 0  -- admin opt-in: may raise tiers up to known (MCP promote)
+  can_promote    INTEGER NOT NULL DEFAULT 0, -- admin opt-in: may raise tiers up to known (MCP promote)
+  can_promote_temp INTEGER NOT NULL DEFAULT 0 -- admin opt-in: may raise a phone number for a while (MCP promote_temporarily)
 );
 
 -- Webhook delivery state, owned by internal/events.

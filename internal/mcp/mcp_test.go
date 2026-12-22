@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -345,5 +346,63 @@ func TestPromote(t *testing.T) {
 	l, err := h.st.Label(ctx, frank)
 	if err != nil || l == nil || l.Source != "agent" || l.SetBy != "promoter" || l.Tier != model.TierKnown {
 		t.Errorf("label after promote = %+v, %v", l, err)
+	}
+
+	// promote_temporarily: its own opt-in; raises a number before it writes, and falls back when it ends.
+	const courier = "972500000001@s.whatsapp.net"
+	wait := call{"promote_temporarily", map[string]any{"jid": courier, "tier": "known", "reason": "admin expects a courier"}}
+	if out, isErr := run(t, on, wait); !isErr || !strings.Contains(out, "off for this agent") {
+		t.Errorf("promote_temporarily without opt-in = %q", out)
+	}
+	ea, etok, err := h.st.CreateAgent(ctx, "expecter", model.TierKnown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ea.CanPromoteTemp = true
+	if err := h.st.UpdateAgent(ctx, ea); err != nil {
+		t.Fatal(err)
+	}
+	ex := h.connect(t, etok)
+	// An excluded number gets the same answer, so the agent can't tell, and nothing is saved.
+	ea.ExcludedChats = []string{courier}
+	if err := h.st.UpdateAgent(ctx, ea); err != nil {
+		t.Fatal(err)
+	}
+	if out, isErr := run(t, ex, wait); isErr {
+		t.Errorf("promote_temporarily of an excluded number = %s", out)
+	}
+	if l, err := h.st.Label(ctx, courier); err != nil || l != nil {
+		t.Errorf("label saved for an excluded number: %+v, %v", l, err)
+	}
+	ea.ExcludedChats = nil
+	if err := h.st.UpdateAgent(ctx, ea); err != nil {
+		t.Fatal(err)
+	}
+	if out, isErr := run(t, ex, wait); isErr {
+		t.Fatalf("promote_temporarily = %s", out)
+	}
+	if err := h.st.AddMessage(ctx, model.Message{ChatJID: courier, SenderJID: courier, WAID: "courier-1",
+		Time: time.Now(), Kind: model.KindText, Text: "at your door"}); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := run(t, ex, call{"get_updates", nil}); !strings.Contains(out, "at your door") {
+		t.Errorf("expected number's first message not in get_updates: %s", out)
+	}
+	// It never replaces a lasting label: it needs no promote rights, so it must not undo a demotion.
+	if err := h.st.SetLabel(ctx, model.Label{JID: courier, Tier: model.TierSpam, Source: model.SourceAgent, SetBy: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if out, isErr := run(t, ex, wait); isErr {
+		t.Fatalf("promote_temporarily over a demotion = %s", out)
+	}
+	if out, isErr := run(t, ex, call{"get_messages", map[string]any{"chat": courier}}); !isErr {
+		t.Errorf("temporary promotion undid a demotion to spam: %s", out)
+	}
+	if err := h.st.SetLabel(ctx, model.Label{JID: courier, Tier: model.TierKnown, Source: model.SourceAgent, SetBy: "test",
+		ExpiresAt: time.Now().Add(-time.Second)}); err != nil {
+		t.Fatal(err)
+	}
+	if out, isErr := run(t, ex, call{"get_messages", map[string]any{"chat": courier}}); !isErr {
+		t.Errorf("courier still visible after its label ended: %s", out)
 	}
 }

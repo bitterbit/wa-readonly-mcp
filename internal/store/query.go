@@ -360,8 +360,10 @@ func (s *Store) Label(ctx context.Context, jid string) (*model.Label, error) {
 	var l model.Label
 	var tier string
 	var at int64
-	err := s.db.QueryRowContext(ctx, `SELECT jid, tier, source, set_by, reason, set_at FROM labels WHERE jid = ?`, jid).
-		Scan(&l.JID, &tier, &l.Source, &l.SetBy, &l.Reason, &at)
+	var exp int64
+	err := s.db.QueryRowContext(ctx, `SELECT jid, tier, source, set_by, reason, set_at, expires_at FROM labels
+		WHERE jid = ? AND (expires_at = 0 OR expires_at > unixepoch())`, jid).
+		Scan(&l.JID, &tier, &l.Source, &l.SetBy, &l.Reason, &at, &exp)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -371,13 +373,14 @@ func (s *Store) Label(ctx context.Context, jid string) (*model.Label, error) {
 	if l.Tier, err = model.ParseTier(tier); err != nil {
 		return nil, err
 	}
-	l.SetAt = fromUnix(at)
+	l.SetAt, l.ExpiresAt = fromUnix(at), fromUnix(exp)
 	return &l, nil
 }
 
 // Labels lists every explicit label, newest first.
 func (s *Store) Labels(ctx context.Context) ([]model.Label, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT jid, tier, source, set_by, reason, set_at FROM labels ORDER BY set_at DESC`)
+	rows, err := s.db.QueryContext(ctx, `SELECT jid, tier, source, set_by, reason, set_at FROM labels
+		WHERE expires_at = 0 OR expires_at > unixepoch() ORDER BY set_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -403,12 +406,32 @@ func (s *Store) SetLabel(ctx context.Context, l model.Label) error {
 	if l.SetAt.IsZero() {
 		l.SetAt = time.Now()
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO labels(jid, tier, source, set_by, reason, set_at) VALUES(?, ?, ?, ?, ?, ?)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO labels(jid, tier, source, set_by, reason, set_at, expires_at) VALUES(?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(jid) DO UPDATE SET tier = excluded.tier, source = excluded.source, set_by = excluded.set_by,
-		  reason = excluded.reason, set_at = excluded.set_at`,
-		l.JID, l.Tier.String(), l.Source, l.SetBy, l.Reason, l.SetAt.Unix())
+		  reason = excluded.reason, set_at = excluded.set_at, expires_at = excluded.expires_at`,
+		l.JID, l.Tier.String(), l.Source, l.SetBy, l.Reason, l.SetAt.Unix(), unix(l.ExpiresAt))
 	if err != nil {
 		return err
+	}
+	return s.Audit(ctx, model.AuditEntry{Actor: l.SetBy, Action: model.ActionLabel, Target: l.JID, Detail: mustJSON(l)})
+}
+
+// SetTemporaryLabel writes a label with an end time (l.ExpiresAt) unless the JID has a label
+// without one, which it leaves alone. It audits only a write. No policy checks; the caller decides.
+func (s *Store) SetTemporaryLabel(ctx context.Context, l model.Label) error {
+	if l.SetAt.IsZero() {
+		l.SetAt = time.Now()
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO labels(jid, tier, source, set_by, reason, set_at, expires_at) VALUES(?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(jid) DO UPDATE SET tier = excluded.tier, source = excluded.source, set_by = excluded.set_by,
+		  reason = excluded.reason, set_at = excluded.set_at, expires_at = excluded.expires_at
+		WHERE labels.expires_at != 0`,
+		l.JID, l.Tier.String(), l.Source, l.SetBy, l.Reason, l.SetAt.Unix(), unix(l.ExpiresAt))
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil
 	}
 	return s.Audit(ctx, model.AuditEntry{Actor: l.SetBy, Action: model.ActionLabel, Target: l.JID, Detail: mustJSON(l)})
 }

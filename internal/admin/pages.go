@@ -286,6 +286,7 @@ func (s *server) updateAgent(w http.ResponseWriter, r *http.Request) {
 	a.ExcludedChats = r.PostForm["excluded"]
 	a.WebhookURL = hook
 	a.CanPromote = r.PostForm.Get("can_promote") != ""
+	a.CanPromoteTemp = r.PostForm.Get("can_promote_temp") != ""
 	a.WebhookSecret = strings.TrimSpace(r.PostForm.Get("webhook_secret"))
 	flash := "Saved."
 	if r.PostForm.Get("generate_secret") != "" {

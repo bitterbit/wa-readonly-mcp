@@ -141,12 +141,13 @@ const (
 
 // Label is an explicit trust tier set by the admin (admin UI) or an agent (demote).
 type Label struct {
-	JID    string      `json:"jid"`
-	Tier   Tier        `json:"tier"`
-	Source LabelSource `json:"source"`
-	SetBy  string      `json:"set_by"` // ActorAdmin or the agent's name
-	Reason string      `json:"reason,omitempty"`
-	SetAt  time.Time   `json:"set_at"`
+	JID       string      `json:"jid"`
+	Tier      Tier        `json:"tier"`
+	Source    LabelSource `json:"source"`
+	SetBy     string      `json:"set_by"` // ActorAdmin or the agent's name
+	Reason    string      `json:"reason,omitempty"`
+	SetAt     time.Time   `json:"set_at"`
+	ExpiresAt time.Time   `json:"expires_at,omitzero"` // zero: never. An expired label counts as none.
 }
 
 type Note struct {
@@ -179,15 +180,16 @@ type Facts struct {
 // Agent is an MCP client with its own token. It sees only chats whose tier is >= MinTier
 // (the "tier ceiling" in PLAN.md) and not in ExcludedChats.
 type Agent struct {
-	ID            int64     `json:"id"`
-	Name          string    `json:"name"`
-	MinTier       Tier      `json:"min_tier"`
-	ExcludedChats []string  `json:"excluded_chats,omitempty"`
-	WebhookURL    string    `json:"webhook_url,omitempty"`
-	WebhookSecret string    `json:"-"`
-	CanPromote    bool      `json:"can_promote"` // admin opt-in: may raise tiers (up to priority) via MCP promote, and find chats below MinTier to do so
-	CreatedAt     time.Time `json:"created_at"`
-	RevokedAt     time.Time `json:"revoked_at,omitzero"`
+	ID             int64     `json:"id"`
+	Name           string    `json:"name"`
+	MinTier        Tier      `json:"min_tier"`
+	ExcludedChats  []string  `json:"excluded_chats,omitempty"`
+	WebhookURL     string    `json:"webhook_url,omitempty"`
+	WebhookSecret  string    `json:"-"`
+	CanPromote     bool      `json:"can_promote"`      // admin opt-in: may raise tiers (up to priority) via MCP promote, and find chats below MinTier to do so
+	CanPromoteTemp bool      `json:"can_promote_temp"` // admin opt-in: may raise a phone number for a limited time via MCP promote_temporarily
+	CreatedAt      time.Time `json:"created_at"`
+	RevokedAt      time.Time `json:"revoked_at,omitzero"`
 }
 
 type EventKind string
