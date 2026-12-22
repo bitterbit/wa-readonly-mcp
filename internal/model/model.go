@@ -82,6 +82,7 @@ const (
 	KindVideo    Kind = "video"
 	KindDocument Kind = "document"
 	KindSticker  Kind = "sticker"
+	KindCall     Kind = "call"  // a WhatsApp call: Text says voice or video and how it went, e.g. "voice call, missed"
 	KindOther    Kind = "other" // polls, locations, contacts, reactions...: Text holds a short description
 )
 
@@ -112,7 +113,7 @@ type Message struct {
 	MentionsMe bool      `json:"mentions_me,omitempty"` // @mention of the admin, or a reply to the admin
 	EditedAt   time.Time `json:"edited_at,omitzero"`
 	DeletedAt  time.Time `json:"deleted_at,omitzero"` // "delete for everyone": Text and Media are blanked
-	// History marks a message from WhatsApp's history sync: stored and searchable,
+	// History marks a message from WhatsApp's history sync (or an old call): stored and searchable,
 	// but no outbox event, so it never pings or shows in get_updates. Not persisted.
 	History bool `json:"-"`
 }
