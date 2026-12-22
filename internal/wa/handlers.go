@@ -349,6 +349,19 @@ const (
 	callPingWindow = time.Hour
 )
 
+// Words of a call's text: "<group ><voice|video> call, <state>".
+const (
+	callVoice = "voice call"
+	callVideo = "video call"
+	callGroup = "group "
+
+	callRinging     = "ringing"
+	callAnswered    = "answered"
+	callDeclined    = "declined"
+	callMissed      = "missed"
+	callNotAnswered = "not answered"
+)
+
 func (c *Client) ringing(ctx context.Context, cli *whatsmeow.Client, m types.BasicCallMeta, video bool) {
 	caller := pn(ctx, cli, m.CallCreator, m.CallCreatorAlt)
 	chat, group := caller, !m.GroupJID.IsEmpty()
@@ -356,7 +369,7 @@ func (c *Client) ringing(ctx context.Context, cli *whatsmeow.Client, m types.Bas
 		chat = m.GroupJID.ToNonAD()
 	}
 	c.addCall(ctx, model.Message{WAID: m.CallID, ChatJID: chat.String(), SenderJID: caller.String(),
-		Time: m.Timestamp, Text: callKind(video, group) + ", ringing"})
+		Time: m.Timestamp, Text: callKind(video, group) + ", " + callRinging})
 }
 
 func (c *Client) callLog(ctx context.Context, cli *whatsmeow.Client, r *waSyncAction.CallLogRecord) {
@@ -404,12 +417,12 @@ func (c *Client) addCall(ctx context.Context, m model.Message) {
 }
 
 func callKind(video, group bool) string {
-	k := "voice call"
+	k := callVoice
 	if video {
-		k = "video call"
+		k = callVideo
 	}
 	if group {
-		k = "group " + k
+		k = callGroup + k
 	}
 	return k
 }
@@ -419,16 +432,16 @@ func callState(r *waSyncAction.CallLogRecord) string {
 	switch r.GetCallResult() {
 	case waSyncAction.CallLogRecord_CONNECTED, waSyncAction.CallLogRecord_ACCEPTEDELSEWHERE:
 		if d := r.GetDuration(); d > 0 {
-			return "answered, " + (time.Duration(d) * time.Second).String()
+			return callAnswered + ", " + (time.Duration(d) * time.Second).String()
 		}
-		return "answered"
+		return callAnswered
 	case waSyncAction.CallLogRecord_REJECTED:
-		return "declined"
+		return callDeclined
 	case waSyncAction.CallLogRecord_ONGOING, waSyncAction.CallLogRecord_UPCOMING:
 		return ""
 	}
 	if r.GetIsIncoming() {
-		return "missed"
+		return callMissed
 	}
-	return "not answered"
+	return callNotAnswered
 }
