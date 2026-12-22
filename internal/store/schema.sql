@@ -87,14 +87,14 @@ CREATE TABLE IF NOT EXISTS labels (
   set_at INTEGER NOT NULL
 );
 
--- A promotion an agent made for a number that hasn't written yet. The first message in that
--- chat before until turns it into a label (unless the chat has one by then); then the row goes.
-CREATE TABLE IF NOT EXISTS pending_promotions (
-  jid    TEXT PRIMARY KEY,
-  tier   TEXT NOT NULL,
-  set_by TEXT NOT NULL,
-  reason TEXT NOT NULL DEFAULT '',
-  until  INTEGER NOT NULL                  -- unix seconds
+-- Temporary raises from agents allowed to expect a number (MCP expect). The JID may not have
+-- written yet. While unexpired, a raise lifts the tier to at least its own, unless the admin set one.
+CREATE TABLE IF NOT EXISTS raises (
+  jid        TEXT PRIMARY KEY,
+  tier       TEXT NOT NULL,
+  set_by     TEXT NOT NULL,
+  reason     TEXT NOT NULL DEFAULT '',
+  expires_at INTEGER NOT NULL              -- unix seconds
 );
 
 CREATE TABLE IF NOT EXISTS notes (
@@ -116,7 +116,8 @@ CREATE TABLE IF NOT EXISTS agents (
   webhook_secret TEXT NOT NULL DEFAULT '',
   created_at     INTEGER NOT NULL,
   revoked_at     INTEGER NOT NULL DEFAULT 0,
-  can_promote    INTEGER NOT NULL DEFAULT 0  -- admin opt-in: may raise tiers up to known (MCP promote)
+  can_promote    INTEGER NOT NULL DEFAULT 0, -- admin opt-in: may raise tiers up to known (MCP promote)
+  can_expect     INTEGER NOT NULL DEFAULT 0  -- admin opt-in: may raise a number for a while (MCP expect)
 );
 
 -- Webhook delivery state, owned by internal/events.

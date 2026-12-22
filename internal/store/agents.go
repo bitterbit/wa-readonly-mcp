@@ -42,13 +42,13 @@ func (s *Store) CreateAgent(ctx context.Context, name string, minTier model.Tier
 	return a, token, s.Audit(ctx, model.AuditEntry{Actor: model.ActorAdmin, Action: model.ActionAgentCreate, Target: name, Detail: mustJSON(a)})
 }
 
-const agentCols = `id, name, min_tier, excluded_chats, webhook_url, webhook_secret, created_at, revoked_at, can_promote`
+const agentCols = `id, name, min_tier, excluded_chats, webhook_url, webhook_secret, created_at, revoked_at, can_promote, can_expect`
 
 func scanAgent(sc interface{ Scan(...any) error }) (model.Agent, error) {
 	var a model.Agent
 	var tier, excluded string
 	var created, revoked int64
-	if err := sc.Scan(&a.ID, &a.Name, &tier, &excluded, &a.WebhookURL, &a.WebhookSecret, &created, &revoked, &a.CanPromote); err != nil {
+	if err := sc.Scan(&a.ID, &a.Name, &tier, &excluded, &a.WebhookURL, &a.WebhookSecret, &created, &revoked, &a.CanPromote, &a.CanExpect); err != nil {
 		return a, err
 	}
 	var err error
@@ -97,14 +97,14 @@ func (s *Store) Agents(ctx context.Context) ([]model.Agent, error) {
 	return out, rows.Err()
 }
 
-// UpdateAgent saves MinTier, ExcludedChats, WebhookURL, WebhookSecret and CanPromote (admin only).
+// UpdateAgent saves MinTier, ExcludedChats, WebhookURL, WebhookSecret, CanPromote and CanExpect (admin only).
 func (s *Store) UpdateAgent(ctx context.Context, a model.Agent) error {
 	if a.ExcludedChats == nil {
 		a.ExcludedChats = []string{}
 	}
 	ex, _ := json.Marshal(a.ExcludedChats)
-	_, err := s.db.ExecContext(ctx, `UPDATE agents SET min_tier = ?, excluded_chats = ?, webhook_url = ?, webhook_secret = ?, can_promote = ? WHERE id = ?`,
-		a.MinTier.String(), string(ex), a.WebhookURL, a.WebhookSecret, a.CanPromote, a.ID)
+	_, err := s.db.ExecContext(ctx, `UPDATE agents SET min_tier = ?, excluded_chats = ?, webhook_url = ?, webhook_secret = ?, can_promote = ?, can_expect = ? WHERE id = ?`,
+		a.MinTier.String(), string(ex), a.WebhookURL, a.WebhookSecret, a.CanPromote, a.CanExpect, a.ID)
 	if err != nil {
 		return err
 	}

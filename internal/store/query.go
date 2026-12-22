@@ -375,6 +375,32 @@ func (s *Store) Label(ctx context.Context, jid string) (*model.Label, error) {
 	return &l, nil
 }
 
+// Raise returns the tier of a JID's unexpired raise (MCP expect), or TierUnset if it has none.
+func (s *Store) Raise(ctx context.Context, jid string) (model.Tier, error) {
+	var tier string
+	err := s.db.QueryRowContext(ctx, `SELECT tier FROM raises WHERE jid = ? AND expires_at > ?`, jid, time.Now().Unix()).Scan(&tier)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.TierUnset, nil
+	}
+	if err != nil {
+		return model.TierUnset, err
+	}
+	return model.ParseTier(tier)
+}
+
+// SetRaise saves a raise (l.Tier, l.SetBy, l.Reason) on l.JID until expires, replacing any earlier
+// one for that JID, and drops expired ones. It does no policy checks; the caller does.
+func (s *Store) SetRaise(ctx context.Context, l model.Label, expires time.Time) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM raises WHERE expires_at <= ?`, time.Now().Unix()); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO raises(jid, tier, set_by, reason, expires_at) VALUES(?, ?, ?, ?, ?)
+		ON CONFLICT(jid) DO UPDATE SET tier = excluded.tier, set_by = excluded.set_by, reason = excluded.reason,
+		  expires_at = excluded.expires_at`,
+		l.JID, l.Tier.String(), l.SetBy, l.Reason, expires.Unix())
+	return err
+}
+
 // Labels lists every explicit label, newest first.
 func (s *Store) Labels(ctx context.Context) ([]model.Label, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT jid, tier, source, set_by, reason, set_at FROM labels ORDER BY set_at DESC`)

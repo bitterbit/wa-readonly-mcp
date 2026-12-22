@@ -186,6 +186,7 @@ type Agent struct {
 	WebhookURL    string    `json:"webhook_url,omitempty"`
 	WebhookSecret string    `json:"-"`
 	CanPromote    bool      `json:"can_promote"` // admin opt-in: may raise tiers (up to priority) via MCP promote, and find chats below MinTier to do so
+	CanExpect     bool      `json:"can_expect"`  // admin opt-in: may raise a phone number for a limited time via MCP expect
 	CreatedAt     time.Time `json:"created_at"`
 	RevokedAt     time.Time `json:"revoked_at,omitzero"`
 }

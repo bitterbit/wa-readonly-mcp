@@ -348,28 +348,35 @@ func TestPromote(t *testing.T) {
 		t.Errorf("label after promote = %+v, %v", l, err)
 	}
 
-	// A number that hasn't written yet: the promotion waits for its first message, which then shows
-	// up at that tier. An excluded number is refused like any excluded chat.
+	// expect: its own opt-in; raises a number before it writes, and falls back when it ends.
 	const courier = "972500000001@s.whatsapp.net"
-	a.ExcludedChats = []string{courier}
-	if err := h.st.UpdateAgent(ctx, a); err != nil {
+	wait := call{"expect", map[string]any{"jid": courier, "tier": "known", "reason": "admin expects a courier"}}
+	if out, isErr := run(t, on, wait); !isErr || !strings.Contains(out, "off for this agent") {
+		t.Errorf("expect without opt-in = %q", out)
+	}
+	ea, etok, err := h.st.CreateAgent(ctx, "expecter", model.TierKnown)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if out, isErr := run(t, on, up(courier, "known")); !isErr {
-		t.Errorf("pending promote of an excluded number allowed: %s", out)
-	}
-	a.ExcludedChats = nil
-	if err := h.st.UpdateAgent(ctx, a); err != nil {
+	ea.CanExpect = true
+	if err := h.st.UpdateAgent(ctx, ea); err != nil {
 		t.Fatal(err)
 	}
-	if out, isErr := run(t, on, up(courier, "known")); isErr || !strings.Contains(out, "pending_until") {
-		t.Fatalf("pending promote = %s", out)
+	ex := h.connect(t, etok)
+	if out, isErr := run(t, ex, wait); isErr {
+		t.Fatalf("expect = %s", out)
 	}
 	if err := h.st.AddMessage(ctx, model.Message{ChatJID: courier, SenderJID: courier, WAID: "courier-1",
 		Time: time.Now(), Kind: model.KindText, Text: "at your door"}); err != nil {
 		t.Fatal(err)
 	}
-	if out, _ := run(t, on, call{"get_updates", nil}); !strings.Contains(out, "at your door") {
-		t.Errorf("first message of a pending promotion not in get_updates: %s", out)
+	if out, _ := run(t, ex, call{"get_updates", nil}); !strings.Contains(out, "at your door") {
+		t.Errorf("expected number's first message not in get_updates: %s", out)
+	}
+	if err := h.st.SetRaise(ctx, model.Label{JID: courier, Tier: model.TierKnown, SetBy: "expecter"}, time.Now().Add(-time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if out, isErr := run(t, ex, call{"get_messages", map[string]any{"chat": courier}}); !isErr {
+		t.Errorf("courier still visible after the raise ended: %s", out)
 	}
 }

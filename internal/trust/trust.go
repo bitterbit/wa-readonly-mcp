@@ -20,6 +20,7 @@ import (
 type Lookup interface {
 	Label(ctx context.Context, jid string) (*model.Label, error) // nil = no explicit label
 	Facts(ctx context.Context, jid string) (model.Facts, error)
+	Raise(ctx context.Context, jid string) (model.Tier, error) // TierUnset = no unexpired raise
 }
 
 // DefaultTier applies the PLAN.md defaults. Never returns TierPriority (only the admin sets that).
@@ -49,20 +50,31 @@ func Signals(f model.Facts) []string { return signals(f, time.Now()) }
 // Resolver combines explicit labels with defaults.
 type Resolver struct{ L Lookup }
 
-// Tier returns the effective tier of a chat or person: its label if set, else DefaultTier.
+// Tier returns the effective tier of a chat or person: its label if set, else DefaultTier,
+// lifted to an unexpired raise's tier unless the admin set the label.
 func (r Resolver) Tier(ctx context.Context, jid string) (model.Tier, error) {
 	l, err := r.L.Label(ctx, jid)
 	if err != nil {
 		return model.TierUnset, err
 	}
-	if l != nil {
+	if l != nil && l.Source == model.SourceAdmin {
 		return l.Tier, nil
 	}
-	f, err := r.L.Facts(ctx, jid)
+	var t model.Tier
+	if l != nil {
+		t = l.Tier
+	} else {
+		f, err := r.L.Facts(ctx, jid)
+		if err != nil {
+			return model.TierUnset, err
+		}
+		t = DefaultTier(f)
+	}
+	raise, err := r.L.Raise(ctx, jid)
 	if err != nil {
 		return model.TierUnset, err
 	}
-	return DefaultTier(f), nil
+	return max(t, raise), nil
 }
 
 // MessageTier is the tier a message is shown at: the chat's tier, except that a sender
