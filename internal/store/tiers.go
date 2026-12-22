@@ -116,7 +116,7 @@ func (s *Store) ApplyTiers(ctx context.Context, changes []TierChange) (string, e
 			l.SetAt = l.SetAt.UTC().Truncate(time.Second)
 			if _, err := tx.ExecContext(ctx, `INSERT INTO labels(jid, tier, source, set_by, reason, set_at) VALUES(?, ?, ?, ?, ?, ?)
 				ON CONFLICT(jid) DO UPDATE SET tier = excluded.tier, source = excluded.source, set_by = excluded.set_by,
-				  reason = excluded.reason, set_at = excluded.set_at`,
+				  reason = excluded.reason, set_at = excluded.set_at, expires_at = 0`,
 				l.JID, l.Tier.String(), l.Source, l.SetBy, l.Reason, l.SetAt.Unix()); err != nil {
 				return "", err
 			}
@@ -174,7 +174,8 @@ func labelTx(ctx context.Context, tx *sql.Tx, jid string) (*model.Label, error) 
 	var l model.Label
 	var tier string
 	var at int64
-	err := tx.QueryRowContext(ctx, `SELECT jid, tier, source, set_by, reason, set_at FROM labels WHERE jid = ?`, jid).
+	err := tx.QueryRowContext(ctx, `SELECT jid, tier, source, set_by, reason, set_at FROM labels
+		WHERE jid = ? AND (expires_at = 0 OR expires_at > unixepoch())`, jid).
 		Scan(&l.JID, &tier, &l.Source, &l.SetBy, &l.Reason, &at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

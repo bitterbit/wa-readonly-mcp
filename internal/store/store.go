@@ -81,7 +81,8 @@ func applySchema(db *sql.DB) error {
 	}
 	for _, c := range []struct{ table, column, def string }{
 		{"agents", "can_promote", "INTEGER NOT NULL DEFAULT 0"},
-		{"agents", "can_expect", "INTEGER NOT NULL DEFAULT 0"},
+		{"agents", "can_promote_temp", "INTEGER NOT NULL DEFAULT 0"},
+		{"labels", "expires_at", "INTEGER NOT NULL DEFAULT 0"},
 	} {
 		var n int
 		if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info(?) WHERE name = ?`, c.table, c.column).Scan(&n); err != nil {
@@ -128,7 +129,7 @@ func renameOwner(db *sql.DB) error {
 	}{
 		{`ALTER TABLE labels RENAME TO labels_old`, nil},
 		{schema, nil}, // creates the new labels table
-		{`INSERT INTO labels SELECT jid, tier, CASE source WHEN 'owner' THEN ? ELSE source END,
+		{`INSERT INTO labels(jid, tier, source, set_by, reason, set_at) SELECT jid, tier, CASE source WHEN 'owner' THEN ? ELSE source END,
 			CASE set_by WHEN 'owner' THEN ? ELSE set_by END, reason, set_at FROM labels_old`, []any{model.SourceAdmin, model.ActorAdmin}},
 		{`DROP TABLE labels_old`, nil},
 		{`UPDATE audit SET actor = ? WHERE actor = 'owner'`, []any{model.ActorAdmin}},

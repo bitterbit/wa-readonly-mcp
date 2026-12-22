@@ -127,7 +127,7 @@ func (s *Store) people(ctx context.Context, adminPhone string) ([]Person, error)
 		(SELECT COUNT(*) FROM notes n WHERE n.jid = c.jid)
 		FROM chats c
 		LEFT JOIN contacts ct ON ct.jid = c.jid
-		LEFT JOIN labels l ON l.jid = c.jid
+		LEFT JOIN labels l ON l.jid = c.jid AND (l.expires_at = 0 OR l.expires_at > unixepoch())
 		ORDER BY c.last_activity DESC, c.jid`)
 	if err != nil {
 		return nil, err

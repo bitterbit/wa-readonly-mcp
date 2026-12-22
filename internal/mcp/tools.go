@@ -23,10 +23,10 @@ const (
 	maxGroupNameMatches = 200 // search_contacts: groups whose name matches
 	maxGroupsPerPerson  = 50  // search_contacts: groups of each matched person
 
-	defaultExpect  = 24 * time.Hour     // expect: how long a raise lasts if until is left out
-	maxExpect      = 7 * 24 * time.Hour // expect: the longest a raise can last
-	personServer   = "@s.whatsapp.net"  // a person's phone JID: digits, then this
-	maxPhoneDigits = 15                 // E.164
+	defaultTempPromote = 24 * time.Hour     // promote_temporarily: how long it lasts if until is left out
+	maxTempPromote     = 7 * 24 * time.Hour // promote_temporarily: the longest it can last
+	personServer       = "@s.whatsapp.net"  // a person's phone JID: digits, then this
+	maxPhoneDigits     = 15                 // E.164
 )
 
 // handler is one tool's body. It gets a fresh view (one nonce) for the calling agent.
@@ -512,21 +512,21 @@ func newServer(d Deps) *sdk.Server {
 			return jsonResult(map[string]any{"jid": in.JID, "tier": target, "previous": cur})
 		})
 
-	type expectIn struct {
+	type tempPromoteIn struct {
 		JID    string `json:"jid" jsonschema:"phone JID: digits with country code, then @s.whatsapp.net"`
 		Tier   string `json:"tier" jsonschema:"real, known or priority (priority pings right away)"`
 		Reason string `json:"reason" jsonschema:"one line on why, including that the admin approved it; the admin sees it"`
-		Until  string `json:"until,omitempty" jsonschema:"RFC 3339 time the raise ends (default 24 hours from now, max 7 days)"`
+		Until  string `json:"until,omitempty" jsonschema:"RFC 3339 time it ends (default 24 hours from now, max 7 days)"`
 	}
-	add(s, d, &sdk.Tool{Name: "expect", Annotations: &sdk.ToolAnnotations{IdempotentHint: true},
+	add(s, d, &sdk.Tool{Name: "promote_temporarily", Annotations: &sdk.ToolAnnotations{IdempotentHint: true},
 		Description: "Raise a phone number to real, known or priority until a set time, whether or not they have written yet, " +
 			"so their messages reach you (say, a courier the admin is waiting for). Call it ONLY when the admin explicitly asked " +
-			"in your conversation with them. Works only if the admin allowed it for you. It never lowers a tier and has no effect on " +
-			"a tier already set by the admin or an agent. When it ends, the number goes back to the tier it would have had. Logged; the admin can see it."},
-		func(in expectIn) string { return in.JID },
-		func(ctx context.Context, v *view, in expectIn) (*sdk.CallToolResult, error) {
-			if !v.a.CanExpect {
-				return nil, errors.New("expect is off for this agent; the admin can allow it on its page in the admin UI")
+			"in your conversation with them. Works only if the admin allowed it for you. It has no effect on a tier already set " +
+			"by the admin or an agent without an end time. When it ends, the number goes back to the tier it would have had. Logged; the admin can see it."},
+		func(in tempPromoteIn) string { return in.JID },
+		func(ctx context.Context, v *view, in tempPromoteIn) (*sdk.CallToolResult, error) {
+			if !v.a.CanPromoteTemp {
+				return nil, errors.New("temporary promotions are off for this agent; the admin can allow them on its page in the admin UI")
 			}
 			if slices.Contains(v.a.ExcludedChats, in.JID) {
 				return nil, errNotFound("chat or contact")
@@ -551,18 +551,19 @@ func newServer(d Deps) *sdk.Server {
 				return nil, err
 			}
 			if until.IsZero() {
-				until = now.Add(defaultExpect)
+				until = now.Add(defaultTempPromote)
 			}
 			if !until.After(now) {
 				return nil, errors.New("until is in the past")
 			}
-			if until.After(now.Add(maxExpect)) {
-				until = now.Add(maxExpect)
+			if until.After(now.Add(maxTempPromote)) {
+				until = now.Add(maxTempPromote)
 			}
 			until = until.UTC().Truncate(time.Second)
 			// The same answer whatever the number's current state, so it reveals nothing about a hidden chat.
-			l := model.Label{JID: in.JID, Tier: target, SetBy: v.a.Name, Reason: preview(in.Reason, maxNoteRunes)}
-			if err := d.Store.SetRaise(ctx, l, until); err != nil {
+			l := model.Label{JID: in.JID, Tier: target, Source: model.SourceAgent, SetBy: v.a.Name,
+				Reason: preview(in.Reason, maxNoteRunes), ExpiresAt: until}
+			if err := d.Store.SetTemporaryLabel(ctx, l); err != nil {
 				return nil, err
 			}
 			return jsonResult(map[string]any{"jid": in.JID, "tier": target, "until": until})
