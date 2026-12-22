@@ -8,6 +8,7 @@ import (
 
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/appstate"
+	"go.mau.fi/whatsmeow/proto/waSyncAction"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 
@@ -70,6 +71,15 @@ func (c *Client) handler(ctx context.Context, cli *whatsmeow.Client, loggedOut c
 			c.upsertContact(ctx, model.Contact{JID: pn(ctx, cli, e.JID, e.JIDAlt).String(), PushName: e.NewPushName})
 		case *events.BusinessName:
 			c.upsertContact(ctx, model.Contact{JID: pn(ctx, cli, e.JID, types.EmptyJID).String(), BusinessName: e.NewBusinessName})
+		case *events.CallOffer: // a 1:1 call ringing
+			_, video := e.Data.GetOptionalChildByTag(videoCall)
+			c.ringing(ctx, cli, e.BasicCallMeta, video)
+		case *events.CallOfferNotice: // a group call ringing
+			c.ringing(ctx, cli, e.BasicCallMeta, e.Media == videoCall)
+		case *events.AppState:
+			if r := e.GetCallLogAction().GetCallLogRecord(); r != nil {
+				c.callLog(ctx, cli, r)
+			}
 		}
 	}
 }
@@ -163,6 +173,9 @@ func (c *Client) history(ctx context.Context, cli *whatsmeow.Client, e *events.H
 			c.ingest(ctx, cli, evt, true)
 			msgs++
 		}
+	}
+	for _, r := range e.Data.GetCallLogRecords() {
+		c.callLog(ctx, cli, r)
 	}
 	slog.Info("wa: history sync", "type", e.Data.GetSyncType().String(), "conversations", len(e.Data.GetConversations()), "messages", msgs)
 }
@@ -313,9 +326,122 @@ func mutedNow(muted bool, end int64, now time.Time) bool {
 	if end <= 0 {
 		return true
 	}
-	t := time.Unix(end, 0)
-	if end > 1e12 {
-		t = time.UnixMilli(end)
+	return unixTime(end).After(now)
+}
+
+// unixTime reads a WhatsApp timestamp in milliseconds (current clients) or seconds (older ones).
+func unixTime(n int64) time.Time {
+	if n > 1e12 {
+		return time.UnixMilli(n)
 	}
-	return t.After(now)
+	return time.Unix(n, 0)
+}
+
+// Calls are stored as messages of kind call in the chat with the other person (or the group), with
+// WhatsApp's call id as the message id, so they follow the same tier rules, search and get_updates.
+// A call is seen twice: live while it rings (incoming only), and as a record of the phone's call log
+// (incoming and outgoing) once it ends. The record's text replaces the ringing one.
+
+const (
+	videoCall = "video" // the offer's child tag and the notice's media attribute for a video call
+	// callPingWindow: call records older than this are stored quietly, like history, so a full
+	// resync of the call log doesn't ping about old calls.
+	callPingWindow = time.Hour
+)
+
+// Words of a call's text: "<group ><voice|video> call, <state>".
+const (
+	callVoice = "voice call"
+	callVideo = "video call"
+	callGroup = "group "
+
+	callRinging     = "ringing"
+	callAnswered    = "answered"
+	callDeclined    = "declined"
+	callMissed      = "missed"
+	callNotAnswered = "not answered"
+)
+
+func (c *Client) ringing(ctx context.Context, cli *whatsmeow.Client, m types.BasicCallMeta, video bool) {
+	caller := pn(ctx, cli, m.CallCreator, m.CallCreatorAlt)
+	chat, group := caller, !m.GroupJID.IsEmpty()
+	if group {
+		chat = m.GroupJID.ToNonAD()
+	}
+	c.addCall(ctx, model.Message{WAID: m.CallID, ChatJID: chat.String(), SenderJID: caller.String(),
+		Time: m.Timestamp, Text: callKind(video, group) + ", " + callRinging})
+}
+
+func (c *Client) callLog(ctx context.Context, cli *whatsmeow.Client, r *waSyncAction.CallLogRecord) {
+	state := callState(r)
+	if state == "" || r.GetCallID() == "" || cli.Store.ID == nil {
+		return
+	}
+	admin := cli.Store.ID.ToNonAD()
+	isMe := adminMatcher(admin, cli.Store.GetLID())
+	sender := admin
+	if r.GetIsIncoming() {
+		creator, _ := types.ParseJID(r.GetCallCreatorJID())
+		sender = pn(ctx, cli, creator, types.EmptyJID)
+	}
+	chat := sender
+	if g, err := types.ParseJID(r.GetGroupJID()); err == nil && !g.IsEmpty() {
+		chat = g.ToNonAD()
+	} else if !r.GetIsIncoming() { // an outgoing 1:1 call: the chat is the person called
+		chat = types.EmptyJID
+		for _, p := range r.GetParticipants() {
+			if j, err := types.ParseJID(p.GetUserJID()); err == nil && !j.IsEmpty() && !isMe(j.String()) {
+				chat = pn(ctx, cli, j, types.EmptyJID)
+				break
+			}
+		}
+	}
+	if chat.IsEmpty() || sender.IsEmpty() {
+		return
+	}
+	c.addCall(ctx, model.Message{WAID: r.GetCallID(), ChatJID: chat.String(), SenderJID: sender.String(),
+		FromMe: !r.GetIsIncoming(), Time: unixTime(r.GetStartTime()),
+		Text: callKind(r.GetIsVideo(), r.GetGroupJID() != "") + ", " + state})
+}
+
+// addCall adds the call, or updates its text when it is already stored (ringing, then the record).
+func (c *Client) addCall(ctx context.Context, m model.Message) {
+	m.Kind, m.History = model.KindCall, time.Since(m.Time) > callPingWindow
+	if err := c.sink.AddMessage(ctx, m); err != nil {
+		slog.Warn("wa: storing call", "err", err)
+		return
+	}
+	if err := c.sink.EditMessage(ctx, m.ChatJID, m.WAID, m.Text, time.Now()); err != nil {
+		slog.Warn("wa: updating call", "err", err)
+	}
+}
+
+func callKind(video, group bool) string {
+	k := callVoice
+	if video {
+		k = callVideo
+	}
+	if group {
+		k = callGroup + k
+	}
+	return k
+}
+
+// callState says how a logged call went, or "" for a call that isn't over yet.
+func callState(r *waSyncAction.CallLogRecord) string {
+	switch r.GetCallResult() {
+	case waSyncAction.CallLogRecord_CONNECTED, waSyncAction.CallLogRecord_ACCEPTEDELSEWHERE:
+		if d := r.GetDuration(); d > 0 {
+			return callAnswered + ", " + (time.Duration(d) * time.Second).String()
+		}
+		return callAnswered
+	case waSyncAction.CallLogRecord_REJECTED:
+		return callDeclined
+	case waSyncAction.CallLogRecord_ONGOING, waSyncAction.CallLogRecord_UPCOMING:
+		return ""
+	}
+	if r.GetIsIncoming() {
+		return callMissed
+	}
+	return callNotAnswered
 }
