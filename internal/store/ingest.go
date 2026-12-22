@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/bitterbit/wa-readonly-mcp/internal/model"
@@ -97,6 +98,9 @@ func (s *Store) AddMessage(ctx context.Context, m model.Message) error {
 			return err
 		}
 	}
+	if err := applyPendingPromotion(ctx, tx, m.ChatJID, ts); err != nil {
+		return err
+	}
 	if !m.History {
 		if err := addEvent(ctx, tx, model.EventMessage, m.ChatJID, id); err != nil {
 			return err
@@ -150,4 +154,48 @@ func addEvent(ctx context.Context, tx *sql.Tx, kind model.EventKind, chatJID str
 
 func isGroupJID(jid string) bool {
 	return len(jid) > 5 && jid[len(jid)-5:] == "@g.us"
+}
+
+// AddPendingPromotion saves an agent's promotion of a number that hasn't written yet (l.Tier,
+// l.SetBy, l.Reason), to apply to its chat's first message before until. It replaces an earlier
+// one for that JID and drops expired ones.
+func (s *Store) AddPendingPromotion(ctx context.Context, l model.Label, until time.Time) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM pending_promotions WHERE until <= ?`, time.Now().Unix()); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO pending_promotions(jid, tier, set_by, reason, until) VALUES(?, ?, ?, ?, ?)
+		ON CONFLICT(jid) DO UPDATE SET tier = excluded.tier, set_by = excluded.set_by, reason = excluded.reason, until = excluded.until`,
+		l.JID, l.Tier.String(), l.SetBy, l.Reason, until.Unix())
+	return err
+}
+
+// applyPendingPromotion turns a chat's pending promotion into an agent label when a message at ts
+// arrives before it expires, in the message's transaction so the message is shown at that tier.
+// A label set since (by the admin or an agent) wins.
+func applyPendingPromotion(ctx context.Context, tx *sql.Tx, chatJID string, ts int64) error {
+	var l model.Label
+	var tier string
+	err := tx.QueryRowContext(ctx, `DELETE FROM pending_promotions WHERE jid = ? AND until > ? RETURNING tier, set_by, reason`,
+		chatJID, ts).Scan(&tier, &l.SetBy, &l.Reason)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if l.Tier, err = model.ParseTier(tier); err != nil {
+		return err
+	}
+	l.JID, l.Source, l.SetAt = chatJID, model.SourceAgent, time.Now().UTC().Truncate(time.Second)
+	res, err := tx.ExecContext(ctx, `INSERT INTO labels(jid, tier, source, set_by, reason, set_at) VALUES(?, ?, ?, ?, ?, ?)
+		ON CONFLICT(jid) DO NOTHING`, l.JID, tier, l.Source, l.SetBy, l.Reason, l.SetAt.Unix())
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO audit(at, actor, action, target, detail) VALUES(?, ?, ?, ?, ?)`,
+		l.SetAt.Unix(), l.SetBy, model.ActionLabel, l.JID, string(mustJSON(l)))
+	return err
 }

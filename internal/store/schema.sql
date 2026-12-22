@@ -87,6 +87,16 @@ CREATE TABLE IF NOT EXISTS labels (
   set_at INTEGER NOT NULL
 );
 
+-- A promotion an agent made for a number that hasn't written yet. The first message in that
+-- chat before until turns it into a label (unless the chat has one by then); then the row goes.
+CREATE TABLE IF NOT EXISTS pending_promotions (
+  jid    TEXT PRIMARY KEY,
+  tier   TEXT NOT NULL,
+  set_by TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  until  INTEGER NOT NULL                  -- unix seconds
+);
+
 CREATE TABLE IF NOT EXISTS notes (
   id   INTEGER PRIMARY KEY,
   jid  TEXT NOT NULL,
