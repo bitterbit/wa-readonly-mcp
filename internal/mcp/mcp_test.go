@@ -363,6 +363,21 @@ func TestPromote(t *testing.T) {
 		t.Fatal(err)
 	}
 	ex := h.connect(t, etok)
+	// An excluded number gets the same answer, so the agent can't tell, and nothing is saved.
+	ea.ExcludedChats = []string{courier}
+	if err := h.st.UpdateAgent(ctx, ea); err != nil {
+		t.Fatal(err)
+	}
+	if out, isErr := run(t, ex, wait); isErr {
+		t.Errorf("promote_temporarily of an excluded number = %s", out)
+	}
+	if l, err := h.st.Label(ctx, courier); err != nil || l != nil {
+		t.Errorf("label saved for an excluded number: %+v, %v", l, err)
+	}
+	ea.ExcludedChats = nil
+	if err := h.st.UpdateAgent(ctx, ea); err != nil {
+		t.Fatal(err)
+	}
 	if out, isErr := run(t, ex, wait); isErr {
 		t.Fatalf("promote_temporarily = %s", out)
 	}

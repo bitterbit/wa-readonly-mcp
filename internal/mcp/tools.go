@@ -528,9 +528,6 @@ func newServer(d Deps) *sdk.Server {
 			if !v.a.CanPromoteTemp {
 				return nil, errors.New("temporary promotions are off for this agent; the admin can allow them on its page in the admin UI")
 			}
-			if slices.Contains(v.a.ExcludedChats, in.JID) {
-				return nil, errNotFound("chat or contact")
-			}
 			digits, ok := strings.CutSuffix(in.JID, personServer)
 			if !ok || digits == "" || len(digits) > maxPhoneDigits || strings.Trim(digits, "0123456789") != "" {
 				return nil, errors.New("jid must be a phone JID like 15551234567@s.whatsapp.net")
@@ -563,8 +560,11 @@ func newServer(d Deps) *sdk.Server {
 			// The same answer whatever the number's current state, so it reveals nothing about a hidden chat.
 			l := model.Label{JID: in.JID, Tier: target, Source: model.SourceAgent, SetBy: v.a.Name,
 				Reason: preview(in.Reason, maxNoteRunes), ExpiresAt: until}
-			if err := d.Store.SetTemporaryLabel(ctx, l); err != nil {
-				return nil, err
+			// An excluded chat is skipped without saying so: an error would tell the agent it is excluded.
+			if !slices.Contains(v.a.ExcludedChats, in.JID) {
+				if err := d.Store.SetTemporaryLabel(ctx, l); err != nil {
+					return nil, err
+				}
 			}
 			return jsonResult(map[string]any{"jid": in.JID, "tier": target, "until": until})
 		})
