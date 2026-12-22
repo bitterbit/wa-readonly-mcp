@@ -521,8 +521,8 @@ func newServer(d Deps) *sdk.Server {
 	add(s, d, &sdk.Tool{Name: "expect", Annotations: &sdk.ToolAnnotations{IdempotentHint: true},
 		Description: "Raise a phone number to real, known or priority until a set time, whether or not they have written yet, " +
 			"so their messages reach you (say, a courier the admin is waiting for). Call it ONLY when the admin explicitly asked " +
-			"in your conversation with them. Works only if the admin allowed it for you. It never lowers a tier and never changes " +
-			"one the admin set. When it ends, the number goes back to the tier it would have had. Logged; the admin can see it."},
+			"in your conversation with them. Works only if the admin allowed it for you. It never lowers a tier and has no effect on " +
+			"a tier already set by the admin or an agent. When it ends, the number goes back to the tier it would have had. Logged; the admin can see it."},
 		func(in expectIn) string { return in.JID },
 		func(ctx context.Context, v *view, in expectIn) (*sdk.CallToolResult, error) {
 			if !v.a.CanExpect {

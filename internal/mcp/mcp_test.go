@@ -373,6 +373,16 @@ func TestPromote(t *testing.T) {
 	if out, _ := run(t, ex, call{"get_updates", nil}); !strings.Contains(out, "at your door") {
 		t.Errorf("expected number's first message not in get_updates: %s", out)
 	}
+	// A demotion wins over a raise: expect needs no promote rights, so it must not undo one.
+	if err := h.st.SetLabel(ctx, model.Label{JID: courier, Tier: model.TierSpam, Source: model.SourceAgent, SetBy: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if out, isErr := run(t, ex, call{"get_messages", map[string]any{"chat": courier}}); !isErr {
+		t.Errorf("raise undid a demotion to spam: %s", out)
+	}
+	if err := h.st.ClearLabel(ctx, courier, "test"); err != nil {
+		t.Fatal(err)
+	}
 	if err := h.st.SetRaise(ctx, model.Label{JID: courier, Tier: model.TierKnown, SetBy: "expecter"}, time.Now().Add(-time.Second)); err != nil {
 		t.Fatal(err)
 	}

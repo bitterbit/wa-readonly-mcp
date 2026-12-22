@@ -50,26 +50,21 @@ func Signals(f model.Facts) []string { return signals(f, time.Now()) }
 // Resolver combines explicit labels with defaults.
 type Resolver struct{ L Lookup }
 
-// Tier returns the effective tier of a chat or person: its label if set, else DefaultTier,
-// lifted to an unexpired raise's tier unless the admin set the label.
+// Tier returns the effective tier of a chat or person: its label if set, else DefaultTier lifted
+// to an unexpired raise's tier. Any label wins over a raise, so a raise can't undo a demotion.
 func (r Resolver) Tier(ctx context.Context, jid string) (model.Tier, error) {
 	l, err := r.L.Label(ctx, jid)
 	if err != nil {
 		return model.TierUnset, err
 	}
-	if l != nil && l.Source == model.SourceAdmin {
+	if l != nil {
 		return l.Tier, nil
 	}
-	var t model.Tier
-	if l != nil {
-		t = l.Tier
-	} else {
-		f, err := r.L.Facts(ctx, jid)
-		if err != nil {
-			return model.TierUnset, err
-		}
-		t = DefaultTier(f)
+	f, err := r.L.Facts(ctx, jid)
+	if err != nil {
+		return model.TierUnset, err
 	}
+	t := DefaultTier(f)
 	raise, err := r.L.Raise(ctx, jid)
 	if err != nil {
 		return model.TierUnset, err

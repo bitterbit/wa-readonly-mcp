@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS labels (
 );
 
 -- Temporary raises from agents allowed to expect a number (MCP expect). The JID may not have
--- written yet. While unexpired, a raise lifts the tier to at least its own, unless the admin set one.
+-- written yet. While unexpired, a raise lifts the tier to at least its own, unless the JID has a label.
 CREATE TABLE IF NOT EXISTS raises (
   jid        TEXT PRIMARY KEY,
   tier       TEXT NOT NULL,
