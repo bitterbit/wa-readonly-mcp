@@ -64,6 +64,7 @@ type Chat struct {
 	Muted        bool      `json:"muted,omitempty"`
 	Archived     bool      `json:"archived,omitempty"`
 	LastActivity time.Time `json:"last_activity,omitzero"` // set by the store from messages
+	ReadUntil    time.Time `json:"read_until,omitzero"`    // the admin has read the chat on their phone up to here; set by ChatRead
 }
 
 type Contact struct {
@@ -130,6 +131,9 @@ type Sink interface {
 	AddMessage(ctx context.Context, m Message) error
 	EditMessage(ctx context.Context, chatJID, waID, newText string, at time.Time) error
 	DeleteMessage(ctx context.Context, chatJID, waID string, at time.Time) error
+	// ChatRead records that the admin read the chat up to at (read) or marked it unread from the
+	// message at at on (!read). Reading only moves forward, marking unread only backward.
+	ChatRead(ctx context.Context, chatJID string, at time.Time, read bool) error
 }
 
 // LabelSource is who set a label.
@@ -255,6 +259,7 @@ type RenderedMessage struct {
 	MentionsMe bool      `json:"mentions_me,omitempty"`
 	Edited     bool      `json:"edited,omitempty"`
 	Deleted    bool      `json:"deleted,omitempty"`
+	Unread     bool      `json:"unread,omitempty"`  // not from the admin, and not yet read on the admin's phone
 	Signals    []string  `json:"signals,omitempty"` // unknown senders
 	Verdict    string    `json:"verdict,omitempty"` // spam: the one-line reason
 }

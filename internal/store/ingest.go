@@ -119,6 +119,15 @@ func (s *Store) DeleteMessage(ctx context.Context, chatJID, waID string, at time
 		at.Unix(), chatJID, waID)
 }
 
+func (s *Store) ChatRead(ctx context.Context, chatJID string, at time.Time, read bool) error {
+	q, t := `UPDATE chats SET read_until = MAX(read_until, ?) WHERE jid = ?`, at.Unix()
+	if !read {
+		q, t = `UPDATE chats SET read_until = MIN(read_until, ?) WHERE jid = ?`, t-1
+	}
+	_, err := s.db.ExecContext(ctx, q, t, chatJID)
+	return err
+}
+
 func (s *Store) change(ctx context.Context, kind model.EventKind, chatJID, waID, q string, args ...any) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

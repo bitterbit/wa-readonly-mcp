@@ -13,14 +13,15 @@ import (
 
 // ---- chats and contacts ----
 
-const chatCols = `jid, name, is_group, created_by_me, muted, archived, last_activity`
+const chatCols = `jid, name, is_group, created_by_me, muted, archived, last_activity, read_until`
 
 func scanChat(sc interface{ Scan(...any) error }) (model.Chat, error) {
 	var c model.Chat
 	var g, cbm, mu, ar int
-	var la int64
-	err := sc.Scan(&c.JID, &c.Name, &g, &cbm, &mu, &ar, &la)
-	c.IsGroup, c.CreatedByMe, c.Muted, c.Archived, c.LastActivity = g == 1, cbm == 1, mu == 1, ar == 1, fromUnix(la)
+	var la, ru int64
+	err := sc.Scan(&c.JID, &c.Name, &g, &cbm, &mu, &ar, &la, &ru)
+	c.IsGroup, c.CreatedByMe, c.Muted, c.Archived = g == 1, cbm == 1, mu == 1, ar == 1
+	c.LastActivity, c.ReadUntil = fromUnix(la), fromUnix(ru)
 	return c, err
 }
 
