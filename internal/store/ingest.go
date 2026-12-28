@@ -77,9 +77,9 @@ func (s *Store) AddMessage(ctx context.Context, m model.Message) error {
 		m.ChatJID, b2i(isGroupJID(m.ChatJID)), ts); err != nil {
 		return err
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO messages(chat_jid, wa_id, sender_jid, from_me, ts, kind, text, media, reply_to_wa, mentions_me)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(chat_jid, wa_id) DO NOTHING`,
-		m.ChatJID, m.WAID, m.SenderJID, b2i(m.FromMe), ts, string(m.Kind), m.Text, media, m.ReplyToWA, b2i(m.MentionsMe))
+	res, err := tx.ExecContext(ctx, `INSERT INTO messages(chat_jid, wa_id, sender_jid, from_me, ts, kind, text, media, reply_to_wa, mentions_me, unread)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(chat_jid, wa_id) DO NOTHING`,
+		m.ChatJID, m.WAID, m.SenderJID, b2i(m.FromMe), ts, string(m.Kind), m.Text, media, m.ReplyToWA, b2i(m.MentionsMe), b2i(m.Unread))
 	if err != nil {
 		return err
 	}
@@ -119,13 +119,14 @@ func (s *Store) DeleteMessage(ctx context.Context, chatJID, waID string, at time
 		at.Unix(), chatJID, waID)
 }
 
-func (s *Store) ChatRead(ctx context.Context, chatJID string, at time.Time, read bool) error {
-	q, t := `UPDATE chats SET read_until = MAX(read_until, ?) WHERE jid = ?`, at.Unix()
-	if !read {
-		q, t = `UPDATE chats SET read_until = MIN(read_until, ?) WHERE jid = ?`, t-1
+// MessagesRead clears unread on the given messages.
+func (s *Store) MessagesRead(ctx context.Context, chatJID string, waIDs []string) error {
+	for _, id := range waIDs {
+		if _, err := s.db.ExecContext(ctx, `UPDATE messages SET unread = 0 WHERE chat_jid = ? AND wa_id = ?`, chatJID, id); err != nil {
+			return err
+		}
 	}
-	_, err := s.db.ExecContext(ctx, q, t, chatJID)
-	return err
+	return nil
 }
 
 func (s *Store) change(ctx context.Context, kind model.EventKind, chatJID, waID, q string, args ...any) error {

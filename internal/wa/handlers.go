@@ -67,13 +67,9 @@ func (c *Client) handler(ctx context.Context, cli *whatsmeow.Client, loggedOut c
 			c.updateChat(ctx, pn(ctx, cli, e.JID, types.EmptyJID).String(), func(ch *model.Chat) { ch.Archived = archived })
 		case *events.Receipt: // the admin read messages on their phone (read-self: with read receipts off)
 			if e.IsFromMe && (e.Type == types.ReceiptTypeRead || e.Type == types.ReceiptTypeReadSelf) {
-				c.chatRead(ctx, pn(ctx, cli, e.Chat, e.RecipientAlt).String(), e.Timestamp, true)
-			}
-		case *events.MarkChatAsRead: // the admin marked a chat read or unread by hand
-			if e.Action.GetRead() {
-				c.chatRead(ctx, pn(ctx, cli, e.JID, types.EmptyJID).String(), e.Timestamp, true)
-			} else if last := e.Action.GetMessageRange().GetLastMessageTimestamp(); last > 0 {
-				c.chatRead(ctx, pn(ctx, cli, e.JID, types.EmptyJID).String(), unixTime(last), false)
+				if err := c.sink.MessagesRead(ctx, pn(ctx, cli, e.Chat, e.RecipientAlt).String(), e.MessageIDs); err != nil {
+					slog.Warn("wa: storing read receipt", "err", err)
+				}
 			}
 		case *events.Contact:
 			c.syncContact(ctx, cli, e.JID)
@@ -127,7 +123,7 @@ func (c *Client) ingest(ctx context.Context, cli *whatsmeow.Client, e *events.Me
 	default:
 		chat = chat.ToNonAD()
 	}
-	m.ChatJID, m.SenderJID, m.History = chat.String(), sender.String(), history
+	m.ChatJID, m.SenderJID, m.History, m.Unread = chat.String(), sender.String(), history, !info.IsFromMe && !history
 
 	var err error
 	switch o {
@@ -174,9 +170,6 @@ func (c *Client) history(ctx context.Context, cli *whatsmeow.Client, e *events.H
 			ch.Muted = conv.GetMuteEndTime() > now // seconds; "forever" is a far-future value
 			ch.Archived = conv.GetArchived()
 		})
-		if conv.GetUnreadCount() == 0 && !conv.GetMarkedAsUnread() {
-			c.chatRead(ctx, chat.String(), time.Unix(int64(conv.GetConversationTimestamp()), 0), true)
-		}
 		for _, hm := range conv.GetMessages() {
 			evt, err := cli.ParseWebMessage(raw, hm.GetMessage())
 			if err != nil {
@@ -297,12 +290,6 @@ func toContact(jid types.JID, ci types.ContactInfo) model.Contact {
 		saved = ci.FirstName
 	}
 	return model.Contact{JID: jid.String(), SavedName: saved, PushName: ci.PushName, BusinessName: ci.BusinessName}
-}
-
-func (c *Client) chatRead(ctx context.Context, chat string, at time.Time, read bool) {
-	if err := c.sink.ChatRead(ctx, chat, at, read); err != nil {
-		slog.Warn("wa: storing read state", "err", err)
-	}
 }
 
 func (c *Client) upsertContact(ctx context.Context, ct model.Contact) {

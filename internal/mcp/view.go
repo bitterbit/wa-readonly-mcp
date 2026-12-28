@@ -73,11 +73,6 @@ func (v *view) render(ctx context.Context, m model.Message) (model.RenderedMessa
 	}
 	st := v.d.Store
 	in := trust.RenderInput{Msg: m, Tier: t, Agent: v.a, Nonce: v.nonce}
-	c, _, err := st.Chat(ctx, m.ChatJID)
-	if err != nil {
-		return model.RenderedMessage{}, false, err
-	}
-	in.ReadUntil = c.ReadUntil
 	if in.ChatName, err = st.DisplayName(ctx, m.ChatJID); err != nil {
 		return model.RenderedMessage{}, false, err
 	}

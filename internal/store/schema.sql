@@ -14,8 +14,7 @@ CREATE TABLE IF NOT EXISTS chats (
   muted         INTEGER NOT NULL DEFAULT 0,
   archived      INTEGER NOT NULL DEFAULT 0,
   first_seen    INTEGER NOT NULL,          -- unix seconds
-  last_activity INTEGER NOT NULL DEFAULT 0,
-  read_until    INTEGER NOT NULL DEFAULT 0  -- unix seconds: the admin has read the chat up to here
+  last_activity INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS chats_activity ON chats(last_activity DESC, jid);
 
@@ -48,6 +47,7 @@ CREATE TABLE IF NOT EXISTS messages (
   mentions_me INTEGER NOT NULL DEFAULT 0,
   edited_at   INTEGER NOT NULL DEFAULT 0,
   deleted_at  INTEGER NOT NULL DEFAULT 0,
+  unread      INTEGER NOT NULL DEFAULT 0, -- incoming, not yet read on the admin's phone
   UNIQUE (chat_jid, wa_id)
 );
 CREATE INDEX IF NOT EXISTS messages_chat_ts ON messages(chat_jid, ts);

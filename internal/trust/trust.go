@@ -138,10 +138,9 @@ type RenderInput struct {
 	Tier       model.Tier // from Resolver.MessageTier
 	ChatName   string
 	SenderName string
-	ReplyTo    string    // short preview of the quoted message, if any (raw)
-	Signals    []string  // for unknown senders
-	Verdict    string    // for spam: the label's reason
-	ReadUntil  time.Time // the chat's model.Chat.ReadUntil
+	ReplyTo    string   // short preview of the quoted message, if any (raw)
+	Signals    []string // for unknown senders
+	Verdict    string   // for spam: the label's reason
 	Agent      model.Agent
 	Nonce      string // one per response, from NewNonce
 }
@@ -154,7 +153,7 @@ func Render(in RenderInput) model.RenderedMessage {
 	m := in.Msg
 	out := model.RenderedMessage{
 		ID: m.ID, Chat: m.ChatJID, Sender: m.SenderJID, Time: m.Time, Tier: in.Tier, Kind: m.Kind,
-		Deleted: !m.DeletedAt.IsZero(), Unread: !m.FromMe && m.Time.After(in.ReadUntil),
+		Deleted: !m.DeletedAt.IsZero(), Unread: m.Unread,
 	}
 	switch in.Tier {
 	case model.TierPriority, model.TierKnown, model.TierReal, model.TierUnknown:

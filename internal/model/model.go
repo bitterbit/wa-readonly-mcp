@@ -64,7 +64,6 @@ type Chat struct {
 	Muted        bool      `json:"muted,omitempty"`
 	Archived     bool      `json:"archived,omitempty"`
 	LastActivity time.Time `json:"last_activity,omitzero"` // set by the store from messages
-	ReadUntil    time.Time `json:"read_until,omitzero"`    // the admin has read the chat on their phone up to here; set by ChatRead
 }
 
 type Contact struct {
@@ -114,6 +113,7 @@ type Message struct {
 	MentionsMe bool      `json:"mentions_me,omitempty"` // @mention of the admin, or a reply to the admin
 	EditedAt   time.Time `json:"edited_at,omitzero"`
 	DeletedAt  time.Time `json:"deleted_at,omitzero"` // "delete for everyone": Text and Media are blanked
+	Unread     bool      `json:"unread,omitempty"`    // incoming and not yet read on the admin's phone; history and calls start read
 	// History marks a message from WhatsApp's history sync (or an old call): stored and searchable,
 	// but no outbox event, so it never pings or shows in get_updates. Not persisted.
 	History bool `json:"-"`
@@ -131,9 +131,8 @@ type Sink interface {
 	AddMessage(ctx context.Context, m Message) error
 	EditMessage(ctx context.Context, chatJID, waID, newText string, at time.Time) error
 	DeleteMessage(ctx context.Context, chatJID, waID string, at time.Time) error
-	// ChatRead records that the admin read the chat up to at (read) or marked it unread from the
-	// message at at on (!read). Reading only moves forward, marking unread only backward.
-	ChatRead(ctx context.Context, chatJID string, at time.Time, read bool) error
+	// MessagesRead records that the admin read these messages on their phone.
+	MessagesRead(ctx context.Context, chatJID string, waIDs []string) error
 }
 
 // LabelSource is who set a label.
@@ -259,7 +258,7 @@ type RenderedMessage struct {
 	MentionsMe bool      `json:"mentions_me,omitempty"`
 	Edited     bool      `json:"edited,omitempty"`
 	Deleted    bool      `json:"deleted,omitempty"`
-	Unread     bool      `json:"unread,omitempty"`  // not from the admin, and not yet read on the admin's phone
+	Unread     bool      `json:"unread,omitempty"`  // not yet read on the admin's phone
 	Signals    []string  `json:"signals,omitempty"` // unknown senders
 	Verdict    string    `json:"verdict,omitempty"` // spam: the one-line reason
 }
