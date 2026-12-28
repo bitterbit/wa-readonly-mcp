@@ -140,6 +140,7 @@ type messageMeta struct {
 	ChatName string    `json:"chat_name,omitempty"`
 	IsGroup  bool      `json:"is_group"`
 	FromMe   bool      `json:"from_me"`
+	Unread   bool      `json:"unread,omitempty"`
 	Time     time.Time `json:"time"`
 }
 
@@ -185,7 +186,7 @@ scan:
 			if err != nil {
 				return resp, err
 			}
-			resp.Messages = append(resp.Messages, messageMeta{ID: rm.ID, Chat: rm.Chat, ChatName: rm.ChatName, IsGroup: c.IsGroup, FromMe: rm.FromMe, Time: rm.Time})
+			resp.Messages = append(resp.Messages, messageMeta{ID: rm.ID, Chat: rm.Chat, ChatName: rm.ChatName, IsGroup: c.IsGroup, FromMe: rm.FromMe, Unread: rm.Unread, Time: rm.Time})
 		}
 	}
 	next, err := d.Store.MessagesBetween(ctx, since, until, last, 1)

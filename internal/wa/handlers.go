@@ -65,6 +65,12 @@ func (c *Client) handler(ctx context.Context, cli *whatsmeow.Client, loggedOut c
 		case *events.Archive:
 			archived := e.Action.GetArchived()
 			c.updateChat(ctx, pn(ctx, cli, e.JID, types.EmptyJID).String(), func(ch *model.Chat) { ch.Archived = archived })
+		case *events.Receipt: // the admin read messages on their phone (read-self: with read receipts off)
+			if e.IsFromMe && (e.Type == types.ReceiptTypeRead || e.Type == types.ReceiptTypeReadSelf) {
+				if err := c.sink.MessagesRead(ctx, pn(ctx, cli, e.Chat, e.RecipientAlt).String(), e.MessageIDs); err != nil {
+					slog.Warn("wa: storing read receipt", "err", err)
+				}
+			}
 		case *events.Contact:
 			c.syncContact(ctx, cli, e.JID)
 		case *events.PushName:
@@ -117,7 +123,7 @@ func (c *Client) ingest(ctx context.Context, cli *whatsmeow.Client, e *events.Me
 	default:
 		chat = chat.ToNonAD()
 	}
-	m.ChatJID, m.SenderJID, m.History = chat.String(), sender.String(), history
+	m.ChatJID, m.SenderJID, m.History, m.Unread = chat.String(), sender.String(), history, !info.IsFromMe && !history
 
 	var err error
 	switch o {

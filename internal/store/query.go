@@ -153,19 +153,19 @@ func (s *Store) NamesLookedUp(ctx context.Context) error { return s.SetKV(ctx, k
 
 // ---- messages ----
 
-const msgCols = `id, chat_jid, wa_id, sender_jid, from_me, ts, kind, text, media, reply_to_wa, mentions_me, edited_at, deleted_at`
+const msgCols = `id, chat_jid, wa_id, sender_jid, from_me, ts, kind, text, media, reply_to_wa, mentions_me, edited_at, deleted_at, unread`
 
 func scanMsg(sc interface{ Scan(...any) error }) (model.Message, error) {
 	var m model.Message
-	var fromMe, mentions int
+	var fromMe, mentions, unread int
 	var ts, edited, deleted int64
 	var kind string
 	var media sql.NullString
-	err := sc.Scan(&m.ID, &m.ChatJID, &m.WAID, &m.SenderJID, &fromMe, &ts, &kind, &m.Text, &media, &m.ReplyToWA, &mentions, &edited, &deleted)
+	err := sc.Scan(&m.ID, &m.ChatJID, &m.WAID, &m.SenderJID, &fromMe, &ts, &kind, &m.Text, &media, &m.ReplyToWA, &mentions, &edited, &deleted, &unread)
 	if err != nil {
 		return m, err
 	}
-	m.FromMe, m.MentionsMe, m.Kind = fromMe == 1, mentions == 1, model.Kind(kind)
+	m.FromMe, m.MentionsMe, m.Unread, m.Kind = fromMe == 1, mentions == 1, unread == 1, model.Kind(kind)
 	m.Time, m.EditedAt, m.DeletedAt = fromUnix(ts), fromUnix(edited), fromUnix(deleted)
 	if media.Valid {
 		m.Media = &model.MediaRef{}

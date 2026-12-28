@@ -83,6 +83,7 @@ func applySchema(db *sql.DB) error {
 		{"agents", "can_promote", "INTEGER NOT NULL DEFAULT 0"},
 		{"agents", "can_promote_temp", "INTEGER NOT NULL DEFAULT 0"},
 		{"labels", "expires_at", "INTEGER NOT NULL DEFAULT 0"},
+		{"messages", "unread", "INTEGER NOT NULL DEFAULT 0"}, // messages from before count as read
 	} {
 		var n int
 		if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info(?) WHERE name = ?`, c.table, c.column).Scan(&n); err != nil {

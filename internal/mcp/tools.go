@@ -95,8 +95,9 @@ func newServer(d Deps) *sdk.Server {
 		Description: "New and changed messages since the cursor, filtered and rendered for you, plus the next cursor. " +
 			"If more is true, call again with the new cursor. " +
 			"With since or until, it looks back over stored messages in that range instead, in the order they were stored, " +
-			"and returns only id, chat, chat_name, is_group, from_me and time for each (read text with get_messages). " +
-			"Page the same way, passing the same since and until with each cursor."},
+			"and returns only id, chat, chat_name, is_group, from_me, unread and time for each (read text with get_messages). " +
+			"Page the same way, passing the same since and until with each cursor. " +
+			"unread is true for a message the admin hasn't read on their phone yet."},
 		nil, func(ctx context.Context, v *view, in updatesIn) (*sdk.CallToolResult, error) {
 			since, err := parseTime("since", in.Since)
 			if err != nil {

@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS messages (
   mentions_me INTEGER NOT NULL DEFAULT 0,
   edited_at   INTEGER NOT NULL DEFAULT 0,
   deleted_at  INTEGER NOT NULL DEFAULT 0,
+  unread      INTEGER NOT NULL DEFAULT 0, -- incoming, not yet read on the admin's phone
   UNIQUE (chat_jid, wa_id)
 );
 CREATE INDEX IF NOT EXISTS messages_chat_ts ON messages(chat_jid, ts);

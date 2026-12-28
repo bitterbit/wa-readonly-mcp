@@ -153,7 +153,7 @@ func Render(in RenderInput) model.RenderedMessage {
 	m := in.Msg
 	out := model.RenderedMessage{
 		ID: m.ID, Chat: m.ChatJID, Sender: m.SenderJID, Time: m.Time, Tier: in.Tier, Kind: m.Kind,
-		Deleted: !m.DeletedAt.IsZero(),
+		Deleted: !m.DeletedAt.IsZero(), Unread: m.Unread,
 	}
 	switch in.Tier {
 	case model.TierPriority, model.TierKnown, model.TierReal, model.TierUnknown:
